@@ -45,7 +45,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_NAME = "별별딜리버리 DEX"
 APP_NAME_EN = "Byeolbyeol Delivery DEX"
 APP_SLUG = "byulbyul-dex"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 
 # ---------------------------------------------------------------------------
 # 체인 / 기본 설정
@@ -382,6 +382,14 @@ def service_worker():
     resp = make_response(send_from_directory(os.path.join(BASE_DIR, "static"), "sw.js", mimetype="text/javascript"))
     resp.headers["Cache-Control"] = "no-cache"
     resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
+
+
+@app.get("/.well-known/assetlinks.json")
+def assetlinks():
+    """Google Play TWA Digital Asset Links (앱 링크 검증)"""
+    resp = make_response(send_from_directory(BASE_DIR, "assetlinks.json", mimetype="application/json"))
+    resp.headers["Cache-Control"] = "no-cache"
     return resp
 
 

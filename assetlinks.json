@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "kr.byulbyul.dex",
+        "sha256_cert_fingerprints": ["6E:54:7A:82:86:11:AF:B8:8C:A9:55:65:E6:2E:C7:E4:D9:88:95:00:CA:49:AB:51:EF:28:7D:28:61:75:13:91"]
+      }
+    }]

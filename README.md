@@ -32,6 +32,7 @@ Flask + ethers.js v6 + OpenZeppelin 5.0.2 / PancakeSwap V2(Uniswap V2) Router �
 ```
 byulbyul-dex/
 ├── app.py                              # Flask 서버 (페이지, 보안 헤더, /api/config, /api/stats, /api/cmc/summary)
+├── assetlinks.json                     # TWA Digital Asset Links (/.well-known/assetlinks.json)
 ├── requirements.txt                    # flask, gunicorn
 ├── README.md
 ├── templates/
@@ -116,9 +117,10 @@ EOF
 | `GET /privacy` | 구글 플레이스토어 심사용 개인정보처리방침 (탈중앙화 지갑 특성상 서버가 비밀키·시드구문을 수집·저장하지 않음 명시) |
 | `GET /manifest.json` | PWA 매니페스트 (`별별딜리버리 DEX`, `display: standalone`, `theme_color/background_color: #0b0e14`, 아이콘 192/512) |
 | `GET /sw.js` | PWA 서비스 워커 (네트워크 우선, 오프라인 폴백, `/api/*` 미캐시) |
+| `GET /.well-known/assetlinks.json` | Google Play TWA Digital Asset Links (`kr.byulbyul.dex`, 서명 인증서 SHA-256 지문) |
 | `GET /bbdl-logo.png`, `/favicon.ico` | 200×200 로고 (image/png) |
 | `GET /static/icon-192.png`, `/static/icon-512.png` | PWA/앱 아이콘 (192×192, 512×512 PNG) |
-| `GET /healthz` | `{"status":"ok","service":"byulbyul-dex","version":"1.1.0"}` |
+| `GET /healthz` | `{"status":"ok","service":"byulbyul-dex","version":"1.1.1"}` |
 | `GET /api/config` | 체인·토큰·라우터·슬리피지 범위·deadline(20분)·데모 프리뷰 안내 |
 | `GET /api/token-info?chain=56&address=0x...` | 커스텀 코인 등록용: `eth_getCode`로 컨트랙트 존재 확인 후 `name()`·`symbol()`·`decimals()` 조회. EOA·비컨트랙트·비 BEP-20은 400, RPC 오류는 503 |
 | `GET /api/stats?chain=56` | 읽기 전용 온체인 통계: BBDL totalSupply/MAX_SUPPLY/소각량, 스테이킹 풀 예치 자산·총예치·보상률·기간·보상 잔액. 미연결 시 notice |
@@ -157,7 +159,7 @@ EOF
 - `static/manifest.json` → `GET /manifest.json` (`application/manifest+json`): 앱 이름 `별별딜리버리 DEX`, `start_url: /`, `display: standalone`, `theme_color`/`background_color: #0b0e14`, 아이콘 192×192·512×512 (`/static/icon-192.png`, `/static/icon-512.png`, purpose `any`·`maskable`).
 - `static/sw.js` → `GET /sw.js` (`text/javascript`, `Service-Worker-Allowed: /`): 네트워크 우선 전략, 오프라인 시 캐시된 앱 셸로 폴백, `POST`·교차 출처·`/api/*`는 캐시하지 않음. 등록은 `static/app.js`에서 수행(CSP `script-src 'self'`로 인라인 스크립트 불가).
 - `GET /privacy` → `templates/privacy.html`: 구글 플레이스토어 심사 제출용 개인정보처리방침. 탈중앙화 웹 지갑 연동 특성상 서버가 개인 지갑의 비밀키·시드구문을 수집·저장하지 않음을 명시.
-- PWABuilder 등으로 Google Play용 `.aab`(패키지 ID `kr.byulbyul.dex`)를 생성한 뒤, 발급된 서명 인증서 지문을 담은 `assetlinks.json`을 `GET /.well-known/assetlinks.json`에 게시하면 전체화면 TWA(Trusted Web Activity)로 동작합니다.
+- PWABuilder로 생성한 Google Play용 `.aab`(패키지 ID `kr.byulbyul.dex`, 파일 `downloads/byulbyul-dex-google-play-package/별별딜리버리 DEX.aab`)의 서명 지문(`6E:54:7A:82:86:11:AF:B8:8C:A9:55:65:E6:2E:C7:E4:D9:88:95:00:CA:49:AB:51:EF:28:7D:28:61:75:13:91`)을 담은 `assetlinks.json`을 `GET /.well-known/assetlinks.json`에 게시합니다.
   - 참고: Play App Signing을 사용하면 Google이 서명키를 관리·재서명하므로, Play Console의 앱 서명 키 인증서 SHA-256 지문도 assetlinks.json에 함께 등록해야 합니다.
 
 ## 6. 스마트 컨트랙트 배포 순서 (요약)
