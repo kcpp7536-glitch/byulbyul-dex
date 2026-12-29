@@ -487,3 +487,6 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 22px 56px; }
 @media (max-width: 760px) {
   .panel-actions { justify-content: flex-start; }
 }
+
+/* Inline code words inside hint paragraphs should wrap at spaces, not mid-word */
+.hint .mono, .pi-box .mono, .modal p .mono { word-break: normal; overflow-wrap: anywhere; }
