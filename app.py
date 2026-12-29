@@ -2,6 +2,8 @@
 별별딜리버리 DEX (Byeolbyeol Delivery DEX) — Flask backend
 =========================================================
 - 정적 UI 제공(`/`), 로고/파비콘 제공
+- 원클릭 배포 페이지(`GET /deploy`) — 컴파일된 ABI·bytecode 번들(`/static/contracts_bundle.json`)로
+  MetaMask(모바일 앱 브라우저 포함)에서 BBDL 코인·스테이킹 풀을 버튼 클릭으로 배포
 - 프론트엔드 설정 API(`/api/config`)
 - 읽기 전용 온체인 통계 API(`/api/stats`) — BBDL totalSupply / 스테이킹 풀 상태
 - CoinMarketCap 거래소 등록 대비 요약 API(`/api/cmc/summary`)
@@ -45,7 +47,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_NAME = "별별딜리버리 DEX"
 APP_NAME_EN = "Byeolbyeol Delivery DEX"
 APP_SLUG = "byulbyul-dex"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.2.0"
 
 # ---------------------------------------------------------------------------
 # 체인 / 기본 설정
@@ -362,6 +364,14 @@ def healthz():
 def privacy():
     """구글 플레이스토어 심사용 개인정보처리방침 페이지"""
     resp = make_response(render_template("privacy.html", app_name=APP_NAME, app_name_en=APP_NAME_EN, version=APP_VERSION))
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/deploy")
+def deploy():
+    """BBDL 원클릭 배포 페이지 (스마트폰 MetaMask 앱 브라우저에서 버튼 클릭으로 배포)"""
+    resp = make_response(render_template("deploy.html", app_name=APP_NAME, app_name_en=APP_NAME_EN, version=APP_VERSION))
     resp.headers["Cache-Control"] = "no-cache"
     return resp
 

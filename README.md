@@ -23,6 +23,7 @@ Flask + ethers.js v6 + OpenZeppelin 5.0.2 / PancakeSwap V2(Uniswap V2) Router �
 | **코인 소각(Burn)** | `ByeolbyeolDeliveryToken.burn(amount)` 직접 호출, 실시간 `totalSupply()`·`MAX_SUPPLY()` 조회, 누적 소각량 계산, 소각 내역 안내(BscScan 링크 + 이 브라우저 실행 기록) |
 | **보안** | 서버 보안 헤더(CSP 등), 트랜잭션 확인 모달(주소·슬리피지·최소 수령량·마감·피싱 경고), 정확한 수량 approve, 재확인 견적, 컨트랙트 ReentrancyGuard·SafeERC20·Pausable·오버플로/제로주소 방어 |
 | **CMC 대비** | `GET /api/cmc/summary` 요약 API(`trading_pairs`, `last_price`, `base_volume`, `quote_volume`, `type: "spot"`), `docs/CMC_EXCHANGE_GUIDE.md` 등록 가이드·체크리스트 |
+| **원클릭 배포 `/deploy`** | 스마트폰 MetaMask 앱 내장 브라우저에서 버튼 클릭만으로 **BBDL 코인(1,000억 개)** → **스테이킹 풀** 순서로 배포. 컴파일된 ABI·바이트코드(`static/contracts_bundle.json`, Solidity 0.8.20 · OpenZeppelin 5.0.2)를 내장해 Remix 없이 배포하며, 주소·BscScan 링크·localStorage 저장·"토큰+풀 주소 한 번에 복사" 제공 |
 | **정직한 미연결 모드** | 컨트랙트 미배포 시 가짜 잔액/체결 없이 "컨트랙트 배포 후 주소 연결 필요" 안내 + 고정 예시 가격 기반 **시뮬레이션 미리보기**만 제공 |
 
 ---
@@ -37,10 +38,14 @@ byulbyul-dex/
 ├── README.md
 ├── templates/
 │   ├── index.html                      # DEX UI (스왑·유동성·스테이킹·소각·지갑·모달)
+│   ├── deploy.html                     # BBDL 원클릭 배포 페이지 (/deploy)
 │   └── privacy.html                    # 개인정보처리방침 (/privacy)
 ├── static/
 │   ├── app.css                         # 다크 럭셔리 테마 (차콜/블랙 + 골드/에메랄드)
 │   ├── app.js                          # ethers.js v6 로직 (지갑·견적·트랜잭션·모달·SW 등록)
+│   ├── deploy.css                      # /deploy 페이지 전용 스타일 (app.css 변수 재사용)
+│   ├── deploy.js                       # /deploy 로직 (지갑 연결·네트워크 전환·1단계/2단계 배포·복사)
+│   ├── contracts_bundle.json           # 컴파일된 ABI + bytecode 번들 (토큰·스테이킹 풀)
 │   ├── privacy.css                     # 개인정보처리방침 페이지 스타일
 │   ├── manifest.json                   # PWA 웹 앱 매니페스트 (/manifest.json)
 │   ├── sw.js                           # PWA 서비스 워커 (/sw.js, 네트워크 우선)
@@ -114,13 +119,15 @@ EOF
 | 경로 | 설명 |
 | --- | --- |
 | `GET /` | DEX 웹 UI |
+| `GET /deploy` | BBDL 원클릭 배포 페이지 (MetaMask 모바일 앱 브라우저용, `/static/contracts_bundle.json` 사용) |
+| `GET /static/contracts_bundle.json` | 컴파일된 `ByeolbyeolDeliveryToken`·`BBDLStakingPool` ABI와 bytecode 번들 (Solidity 0.8.20, optimizer 200, paris, OZ 5.0.2) |
 | `GET /privacy` | 구글 플레이스토어 심사용 개인정보처리방침 (탈중앙화 지갑 특성상 서버가 비밀키·시드구문을 수집·저장하지 않음 명시) |
 | `GET /manifest.json` | PWA 매니페스트 (`별별딜리버리 DEX`, `display: standalone`, `theme_color/background_color: #0b0e14`, 아이콘 192/512) |
 | `GET /sw.js` | PWA 서비스 워커 (네트워크 우선, 오프라인 폴백, `/api/*` 미캐시) |
 | `GET /.well-known/assetlinks.json` | Google Play TWA Digital Asset Links (`kr.byulbyul.dex`, 서명 인증서 SHA-256 지문) |
 | `GET /bbdl-logo.png`, `/favicon.ico` | 200×200 로고 (image/png) |
 | `GET /static/icon-192.png`, `/static/icon-512.png` | PWA/앱 아이콘 (192×192, 512×512 PNG) |
-| `GET /healthz` | `{"status":"ok","service":"byulbyul-dex","version":"1.1.1"}` |
+| `GET /healthz` | `{"status":"ok","service":"byulbyul-dex","version":"1.2.0"}` |
 | `GET /api/config` | 체인·토큰·라우터·슬리피지 범위·deadline(20분)·데모 프리뷰 안내 |
 | `GET /api/token-info?chain=56&address=0x...` | 커스텀 코인 등록용: `eth_getCode`로 컨트랙트 존재 확인 후 `name()`·`symbol()`·`decimals()` 조회. EOA·비컨트랙트·비 BEP-20은 400, RPC 오류는 503 |
 | `GET /api/stats?chain=56` | 읽기 전용 온체인 통계: BBDL totalSupply/MAX_SUPPLY/소각량, 스테이킹 풀 예치 자산·총예치·보상률·기간·보상 잔액. 미연결 시 notice |
@@ -143,6 +150,23 @@ EOF
 ```
 
 자세한 형식·연결 방법은 [`docs/CMC_EXCHANGE_GUIDE.md`](docs/CMC_EXCHANGE_GUIDE.md) 참고.
+
+---
+
+### 원클릭 배포 페이지 (`/deploy`)
+
+스마트폰 **MetaMask 앱 → 오른쪽 위 브라우저(탐색) 아이콘 → `https://byulbyul-dex.onrender.com/deploy`** 에서 버튼만 눌러 배포합니다. (PC에서는 MetaMask 확장 설치 후 접속)
+
+| 단계 | 내용 |
+| --- | --- |
+| **0. 지갑 연결 & 네트워크** | `MetaMask 지갑 연결`(EIP-1193 `eth_requestAccounts`), 연결 주소·BNB 잔액 표시, **BSC 메인넷(56)** / **테스트넷(97)** 전환 버튼(`wallet_switchEthereumChain`, 미등록 시 `wallet_addEthereumChain`), 잔액 0.005 BNB 미만이면 가스비 부족 경고, 배포 전 예상 가스비(추정) 표시 |
+| **1. BBDL 코인 배포** | `🪙 BBDL 코인 (1,000억 개) 배포하기` → `ContractFactory(tokenAbi, tokenBytecode, signer).deploy()` → `waitForDeployment()` → 주소 표시·복사·BscScan 링크·`localStorage` 저장. 생성자 인자 없음(배포지갑으로 1,000억 BBDL 전량 발행) |
+| **2. 스테이킹 풀 배포** | 1단계 BBDL 주소 자동 입력(수정 가능), 예치 코인 선택 — **BSC-USD/USDT** `0x55d398326f99059fF775485246999027B3197955`(기본) · **WBNB** `0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c` · 직접 입력. `🏦 스테이킹 풀 배포하기` → `deploy(stakingToken, rewardToken)` → 주소 표시·**📨 토큰+풀 주소 한 번에 복사**(`BBDL 토큰: 0x...\n스테이킹 풀: 0x...`) |
+
+- 번들 정합성: `static/contracts_bundle.json`의 ABI·bytecode를 로컬 EVM(eth-tester)에서 실제 배포해 `name()=Byeolbyeol Delivery`·`symbol()=BBDL`·`decimals()=18`·`totalSupply()=100,000,000,000e18`·`burn()`·풀 `stakingToken()/rewardToken()`·`fundRewards/stake/claimReward/exit` 동작과 백엔드 함수 셀렉터 일치를 검증했고, ethers v6 `ContractFactory`/`Interface` 셀렉터도 라이브에서 교차 확인합니다.
+- 컨트랙트 소스를 바꾼 경우에만 번들을 다시 만들어야 합니다: Solidity 0.8.20 · optimizer 200 · `evmVersion: paris` · OpenZeppelin 5.0.2로 컴파일해 `abi`, `0x`+bytecode를 `static/contracts_bundle.json`의 `contracts.<이름>`에 넣으면 됩니다.
+- 배포 후 보상 지급용 BBDL 충전(`approve` → `fundRewards`)과 Render 환경변수(`BBDL_TOKEN_ADDRESS`, `BBDL_STAKING_POOL_ADDRESS` 등) 설정은 별도 단계입니다.
+- CSP 준수를 위해 `/deploy` 페이지에는 인라인 `<script>`·`<style>`·`style=`·`on*` 핸들러가 없으며, ethers.js v6만 `cdn.jsdelivr.net`에서 로드합니다.
 
 ---
 
