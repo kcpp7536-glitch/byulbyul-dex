@@ -35,10 +35,16 @@ byulbyul-dex/
 ├── requirements.txt                    # flask, gunicorn
 ├── README.md
 ├── templates/
-│   └── index.html                      # DEX UI (스왑·유동성·스테이킹·소각·지갑·모달)
+│   ├── index.html                      # DEX UI (스왑·유동성·스테이킹·소각·지갑·모달)
+│   └── privacy.html                    # 개인정보처리방침 (/privacy)
 ├── static/
 │   ├── app.css                         # 다크 럭셔리 테마 (차콜/블랙 + 골드/에메랄드)
-│   ├── app.js                          # ethers.js v6 로직 (지갑·견적·트랜잭션·모달)
+│   ├── app.js                          # ethers.js v6 로직 (지갑·견적·트랜잭션·모달·SW 등록)
+│   ├── privacy.css                     # 개인정보처리방침 페이지 스타일
+│   ├── manifest.json                   # PWA 웹 앱 매니페스트 (/manifest.json)
+│   ├── sw.js                           # PWA 서비스 워커 (/sw.js, 네트워크 우선)
+│   ├── icon-192.png                    # PWA/앱 아이콘 192×192
+│   ├── icon-512.png                    # PWA/앱 아이콘 512×512
 │   ├── bbdl-logo.png                   # CMC 제출용 200×200 로고 (헤더·파비콘·토큰 아이콘)
 │   └── brand-logo.png                  # 별별딜리버리 브랜드 로고 512×512 (히어로·about)
 ├── contracts/
@@ -107,8 +113,12 @@ EOF
 | 경로 | 설명 |
 | --- | --- |
 | `GET /` | DEX 웹 UI |
+| `GET /privacy` | 구글 플레이스토어 심사용 개인정보처리방침 (탈중앙화 지갑 특성상 서버가 비밀키·시드구문을 수집·저장하지 않음 명시) |
+| `GET /manifest.json` | PWA 매니페스트 (`별별딜리버리 DEX`, `display: standalone`, `theme_color/background_color: #0b0e14`, 아이콘 192/512) |
+| `GET /sw.js` | PWA 서비스 워커 (네트워크 우선, 오프라인 폴백, `/api/*` 미캐시) |
 | `GET /bbdl-logo.png`, `/favicon.ico` | 200×200 로고 (image/png) |
-| `GET /healthz` | `{"status":"ok","service":"byulbyul-dex"}` |
+| `GET /static/icon-192.png`, `/static/icon-512.png` | PWA/앱 아이콘 (192×192, 512×512 PNG) |
+| `GET /healthz` | `{"status":"ok","service":"byulbyul-dex","version":"1.1.0"}` |
 | `GET /api/config` | 체인·토큰·라우터·슬리피지 범위·deadline(20분)·데모 프리뷰 안내 |
 | `GET /api/token-info?chain=56&address=0x...` | 커스텀 코인 등록용: `eth_getCode`로 컨트랙트 존재 확인 후 `name()`·`symbol()`·`decimals()` 조회. EOA·비컨트랙트·비 BEP-20은 400, RPC 오류는 503 |
 | `GET /api/stats?chain=56` | 읽기 전용 온체인 통계: BBDL totalSupply/MAX_SUPPLY/소각량, 스테이킹 풀 예치 자산·총예치·보상률·기간·보상 잔액. 미연결 시 notice |
@@ -139,6 +149,16 @@ EOF
 - 등록한 커스텀 코인과 연결한 PI 주소는 **브라우저 `localStorage`에만 저장**됩니다(서버·온체인 기록 없음). 다른 기기/브라우저에서는 다시 등록해야 합니다.
 - PI는 기본 목록에서 `contract: null`(미연결) 상태이며, 프론트에서 `BBDL /api/token-info`로 온체인 메타데이터를 조회하고 지갑 `balanceOf()`를 확인한 뒤 사용자가 확인 체크박스를 눌러야 연결됩니다. 심볼에 `PI`가 없으면 연결을 거부하고, 심볼이 `PI`/`WPI`여도 정품 보증이 아님을 경고합니다.
 - 운영자가 공식 채널에서 검증한 Wrapped PI 주소를 확인한 경우에만 Render 환경변수 `BBDL_PI_TOKEN_ADDRESS`로 미리 채울 수 있습니다.
+
+---
+
+### PWA · Google Play TWA 준비
+
+- `static/manifest.json` → `GET /manifest.json` (`application/manifest+json`): 앱 이름 `별별딜리버리 DEX`, `start_url: /`, `display: standalone`, `theme_color`/`background_color: #0b0e14`, 아이콘 192×192·512×512 (`/static/icon-192.png`, `/static/icon-512.png`, purpose `any`·`maskable`).
+- `static/sw.js` → `GET /sw.js` (`text/javascript`, `Service-Worker-Allowed: /`): 네트워크 우선 전략, 오프라인 시 캐시된 앱 셸로 폴백, `POST`·교차 출처·`/api/*`는 캐시하지 않음. 등록은 `static/app.js`에서 수행(CSP `script-src 'self'`로 인라인 스크립트 불가).
+- `GET /privacy` → `templates/privacy.html`: 구글 플레이스토어 심사 제출용 개인정보처리방침. 탈중앙화 웹 지갑 연동 특성상 서버가 개인 지갑의 비밀키·시드구문을 수집·저장하지 않음을 명시.
+- PWABuilder 등으로 Google Play용 `.aab`(패키지 ID `kr.byulbyul.dex`)를 생성한 뒤, 발급된 서명 인증서 지문을 담은 `assetlinks.json`을 `GET /.well-known/assetlinks.json`에 게시하면 전체화면 TWA(Trusted Web Activity)로 동작합니다.
+  - 참고: Play App Signing을 사용하면 Google이 서명키를 관리·재서명하므로, Play Console의 앱 서명 키 인증서 SHA-256 지문도 assetlinks.json에 함께 등록해야 합니다.
 
 ## 6. 스마트 컨트랙트 배포 순서 (요약)
 

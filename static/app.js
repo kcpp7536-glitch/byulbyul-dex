@@ -2526,9 +2526,25 @@
   }
 
   // ---------------------------------------------------------------------------
+  // PWA Service Worker 등록 (CSP상 인라인 스크립트를 쓸 수 없어 여기서 등록)
+  // ---------------------------------------------------------------------------
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (!window.isSecureContext) return;
+    try {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {
+        /* 서비스 워커는 오프라인 보조 기능이므로 실패해도 앱 동작에는 영향 없음 */
+      });
+    } catch (_err) {
+      /* noop */
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Init
   // ---------------------------------------------------------------------------
   async function init() {
+    registerServiceWorker();
     try {
       state.config = await fetchJson('/api/config');
     } catch (err) {

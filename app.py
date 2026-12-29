@@ -45,7 +45,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_NAME = "별별딜리버리 DEX"
 APP_NAME_EN = "Byeolbyeol Delivery DEX"
 APP_SLUG = "byulbyul-dex"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 # ---------------------------------------------------------------------------
 # 체인 / 기본 설정
@@ -356,6 +356,33 @@ def favicon():
 @app.get("/healthz")
 def healthz():
     return jsonify({"status": "ok", "service": APP_SLUG, "version": APP_VERSION})
+
+
+@app.get("/privacy")
+def privacy():
+    """구글 플레이스토어 심사용 개인정보처리방침 페이지"""
+    resp = make_response(render_template("privacy.html", app_name=APP_NAME, app_name_en=APP_NAME_EN, version=APP_VERSION))
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/manifest.json")
+def manifest():
+    """PWA 웹 앱 매니페스트"""
+    resp = make_response(
+        send_from_directory(os.path.join(BASE_DIR, "static"), "manifest.json", mimetype="application/manifest+json")
+    )
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/sw.js")
+def service_worker():
+    """PWA 서비스 워커 (루트 범위)"""
+    resp = make_response(send_from_directory(os.path.join(BASE_DIR, "static"), "sw.js", mimetype="text/javascript"))
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
 
 
 # ---------------------------------------------------------------------------
