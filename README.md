@@ -166,6 +166,7 @@ EOF
 - 번들 정합성: `static/contracts_bundle.json`의 ABI·bytecode를 로컬 EVM(eth-tester)에서 실제 배포해 `name()=Byeolbyeol Delivery`·`symbol()=BBDL`·`decimals()=18`·`totalSupply()=100,000,000,000e18`·`burn()`·풀 `stakingToken()/rewardToken()`·`fundRewards/stake/claimReward/exit` 동작과 백엔드 함수 셀렉터 일치를 검증했고, ethers v6 `ContractFactory`/`Interface` 셀렉터도 라이브에서 교차 확인합니다.
 - 컨트랙트 소스를 바꾼 경우에만 번들을 다시 만들어야 합니다: Solidity 0.8.20 · optimizer 200 · `evmVersion: paris` · OpenZeppelin 5.0.2로 컴파일해 `abi`, `0x`+bytecode를 `static/contracts_bundle.json`의 `contracts.<이름>`에 넣으면 됩니다.
 - 배포 후 보상 지급용 BBDL 충전(`approve` → `fundRewards`)과 Render 환경변수(`BBDL_TOKEN_ADDRESS`, `BBDL_STAKING_POOL_ADDRESS` 등) 설정은 별도 단계입니다.
+- 배포 기록은 브라우저 `localStorage`(`bbdl_deploy_history_v1`, 체인별)에만 저장되며, 기록 카드의 **🗑 이 브라우저 기록 지우기** 버튼으로 삭제할 수 있습니다(온체인 배포는 유지).
 - CSP 준수를 위해 `/deploy` 페이지에는 인라인 `<script>`·`<style>`·`style=`·`on*` 핸들러가 없으며, ethers.js v6만 `cdn.jsdelivr.net`에서 로드합니다.
 
 ---

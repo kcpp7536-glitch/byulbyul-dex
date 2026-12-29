@@ -1124,6 +1124,8 @@
     list.textContent = "";
     if (empty) empty.hidden = entries.length > 0;
     list.hidden = entries.length === 0;
+    const clearBtn = $("history-clear-btn");
+    if (clearBtn) clearBtn.hidden = entries.length === 0;
 
     entries.forEach(function (e) {
       const chain = CHAINS[e.chainId] || null;
@@ -1189,6 +1191,23 @@
     });
   }
 
+  function clearHistory() {
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+    } catch (_e) {
+      /* 무시 */
+    }
+    const input = $("pool-token-input");
+    if (input) {
+      input.value = "";
+      delete input.dataset.touched;
+    }
+    applyChainState();
+    renderHistory();
+    updateButtons();
+    toast("기록 삭제됨", "이 브라우저에 저장된 배포 기록을 지웠습니다. 이미 배포된 컨트랙트는 그대로 유지됩니다.", "success");
+  }
+
   // ------------------------------------------------------------------
   // 번들 정합성 검증 (라이브 점검 · 디버그용)
   // ------------------------------------------------------------------
@@ -1209,7 +1228,9 @@
         bytecodeMatch: f.bytecode === art.bytecode,
         bytecodeBytes: E.getBytes(art.bytecode).length,
         abiEntries: art.abi.length,
-        functionCount: Object.keys(iface.functions).length,
+        functionCount: iface.fragments.filter(function (fr) {
+          return fr.type === "function";
+        }).length,
         selectors: {},
       };
       const expect = selectorExpect[name] || {};
@@ -1287,6 +1308,14 @@
         updateGasEstimates();
       });
     }
+    const historyClear = $("history-clear-btn");
+    if (historyClear) {
+      historyClear.addEventListener("click", function () {
+        if (!window.confirm("이 브라우저에 저장된 배포 기록을 지울까요? (이미 배포된 컨트랙트는 그대로 유지됩니다)")) return;
+        clearHistory();
+      });
+    }
+
     const stakeCustom = $("pool-stake-custom-input");
     if (stakeCustom) {
       stakeCustom.addEventListener("input", function () {

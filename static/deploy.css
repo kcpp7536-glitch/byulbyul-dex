@@ -186,6 +186,8 @@ main.deploy-main { max-width: 860px; }
 .history-entry .he-line { color: #c6cdd5; word-break: break-all; }
 .history-entry .he-line b { color: var(--muted); font-weight: 500; margin-right: 4px; }
 .history-entry a { font-family: var(--mono); font-size: 0.76rem; }
+.history-actions { margin-top: 12px; align-items: flex-start; }
+.history-actions .hint { flex: 1; min-width: 180px; }
 
 /* Buttons: slightly larger tap targets on mobile */
 @media (max-width: 760px) {
