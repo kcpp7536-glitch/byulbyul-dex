@@ -1,0 +1,30 @@
+name: Bootstrap package files
+on:
+  push:
+    paths:
+      - .github/workflows/bootstrap-files.yml
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and import archive
+        run: |
+          curl -fsSL "https://tmpfiles.org/dl/wfAlpXekOXS3/byulbyul-dex.zip" -o /tmp/page.html
+          URL=$(grep -oE 'https://tmpfiles.org/dl/[^"]+byulbyul-dex\.zip' /tmp/page.html | head -n 1)
+          echo "download: $URL"
+          curl -fsSL "$URL" -o /tmp/src.zip
+          unzip -t /tmp/src.zip
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/src.zip -d /tmp/src
+          cp -r /tmp/src/byulbyul-dex/. .
+      - name: Commit imported files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/bootstrap-files.yml
+          git add -A
+          git commit -m "Add assetlinks.json for TWA Digital Asset Links"
+          git push
