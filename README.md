@@ -1,0 +1,170 @@
+# 별별딜리버리 DEX (Byeolbyeol Delivery DEX)
+
+BBDL(Byeolbyeol Delivery) 생태계를 위한 **심플하고 고급스러운 다크 핀테크 테마 DEX** 웹앱입니다.
+Flask + ethers.js v6 + OpenZeppelin 5.0.2 / PancakeSwap V2(Uniswap V2) Router 표준 ABI로 구성했으며,
+**GitHub + Render 무료 플랜**으로 배포할 수 있습니다.
+
+- 라이브: https://byulbyul-dex.onrender.com
+- GitHub: https://github.com/kcpp7536-glitch/byulbyul-dex
+- 로고: https://byulbyul-dex.onrender.com/bbdl-logo.png
+
+---
+
+## 1. 주요 기능
+
+| 구분 | 내용 |
+| --- | --- |
+| **전자지갑 로그인** | MetaMask 등 EIP-1193 / EIP-6963 지갑 연결, 주소 축약 표시, 연결 해제, BSC 메인넷(56)/테스트넷(97) 표시·전환(wallet_switchEthereumChain + 미등록 시 wallet_addEthereumChain), ethers.js v6 CDN으로 BNB·BBDL·토큰 실시간 잔액 조회 |
+| **스왑(Swap)** | `getAmountsOut` 온체인 견적, Approve(정확한 수량만) + `swapExactTokensForTokens` / `swapExactETHForTokens` / `swapExactTokensForETH`. 슬리피지 0.1%~5%, deadline 20분 |
+| **유동성(Liquidity)** | `addLiquidityETH`(BBDL+BNB) / `addLiquidity`(BBDL+USDT·USDC). 최소 예치량 자동 계산, LP 비영구 손실 경고 |
+| **스테이킹(Staking)** | `BBDLStakingPool` ABI 연동: `stake`, `withdraw`, `claimReward`, `exit`, `emergencyWithdraw`. 예치·보상 실시간 조회(`earned`, `totalSupply`, `rewardRate`, `periodFinish`), Pausable 상태 표시 |
+| **코인 소각(Burn)** | `ByeolbyeolDeliveryToken.burn(amount)` 직접 호출, 실시간 `totalSupply()`·`MAX_SUPPLY()` 조회, 누적 소각량 계산, 소각 내역 안내(BscScan 링크 + 이 브라우저 실행 기록) |
+| **보안** | 서버 보안 헤더(CSP 등), 트랜잭션 확인 모달(주소·슬리피지·최소 수령량·마감·피싱 경고), 정확한 수량 approve, 재확인 견적, 컨트랙트 ReentrancyGuard·SafeERC20·Pausable·오버플로/제로주소 방어 |
+| **CMC 대비** | `GET /api/cmc/summary` 요약 API(`trading_pairs`, `last_price`, `base_volume`, `quote_volume`, `type: "spot"`), `docs/CMC_EXCHANGE_GUIDE.md` 등록 가이드·체크리스트 |
+| **정직한 미연결 모드** | 컨트랙트 미배포 시 가짜 잔액/체결 없이 "컨트랙트 배포 후 주소 연결 필요" 안내 + 고정 예시 가격 기반 **시뮬레이션 미리보기**만 제공 |
+
+---
+
+## 2. 폴더 구조
+
+```
+byulbyul-dex/
+├── app.py                              # Flask 서버 (페이지, 보안 헤더, /api/config, /api/stats, /api/cmc/summary)
+├── requirements.txt                    # flask, gunicorn
+├── README.md
+├── templates/
+│   └── index.html                      # DEX UI (스왑·유동성·스테이킹·소각·지갑·모달)
+├── static/
+│   ├── app.css                         # 다크 럭셔리 테마 (차콜/블랙 + 골드/에메랄드)
+│   ├── app.js                          # ethers.js v6 로직 (지갑·견적·트랜잭션·모달)
+│   ├── bbdl-logo.png                   # CMC 제출용 200×200 로고 (헤더·파비콘·토큰 아이콘)
+│   └── brand-logo.png                  # 별별딜리버리 브랜드 로고 512×512 (히어로·about)
+├── contracts/
+│   ├── ByeolbyeolDeliveryToken.sol     # BBDL BEP-20 (고정 발행, burn/burnFrom)
+│   ├── BBDLStakingPool.sol             # 단일 자산 스테이킹 풀 (BBDL 보상)
+│   └── BBDLStakingPoolPausable.sol     # + Pausable 긴급 정지 강화 버전 (배포 권장)
+└── docs/
+    ├── CMC_EXCHANGE_GUIDE.md           # CMC 거래소 등록 기준·Summary API·체크리스트·60일 로드맵
+    └── SECURITY_REVIEW.md              # 위협 모델·컨트랙트/웹 보안 점검·잔여 위험
+```
+
+---
+
+## 3. 로컬 실행
+
+```bash
+cd exports/byulbyul-dex
+python3 -m pip install -r requirements.txt
+python3 app.py            # http://127.0.0.1:5000
+# 또는
+gunicorn app:app
+```
+
+### 로컬 검증
+
+```bash
+python3 -m py_compile app.py
+python3 - <<'EOF'
+from app import app
+c = app.test_client()
+for path in ['/', '/api/config', '/api/cmc/summary', '/api/stats', '/bbdl-logo.png', '/favicon.ico', '/healthz']:
+    r = c.get(path)
+    print(path, r.status_code, r.headers.get('Content-Type'), 'CSP' in str(r.headers))
+EOF
+```
+
+---
+
+## 4. 환경변수 (컨트랙트 배포 후 Render Environment에 설정)
+
+> 아무것도 설정하지 않아도 사이트는 정상 동작하며, **가짜 숫자 없이** 설정 안내만 표시합니다.
+
+| 변수 | 설명 |
+| --- | --- |
+| `BBDL_TOKEN_ADDRESS` | BSC 메인넷(56) BBDL 토큰 주소 |
+| `BBDL_TESTNET_TOKEN_ADDRESS` | BSC 테스트넷(97) BBDL 토큰 주소 |
+| `BBDL_STAKING_POOL_ADDRESS` | 메인넷 스테이킹 풀 주소 |
+| `BBDL_TESTNET_STAKING_POOL_ADDRESS` | 테스트넷 스테이킹 풀 주소 |
+| `BBDL_ROUTER_ADDRESS` | (선택) 메인넷 라우터. 기본 PancakeSwap V2 `0x10ED43C718714eb63d5aA57B78B54704E256024E` |
+| `BBDL_TESTNET_ROUTER_ADDRESS` | (선택) 테스트넷 라우터. 기본 `0xD99D1c33F9fC3444f8101754aBC46c52416550D1` |
+| `BBDL_PAIR_ADDRESS` | (CMC Summary) BBDL/WBNB 등 PancakeSwap V2 페어 주소 |
+| `BBDL_CMC_BASE_SYMBOL` | (선택) 기본 `BBDL` |
+| `BBDL_PAIR_QUOTE_SYMBOL` | (선택) 페어 상대 심볼(온체인 symbol 조회 실패 시 사용) |
+| `BSC_RPC_URL` | (선택) 메인넷 RPC. 기본 `https://bsc-dataseed.binance.org` |
+| `BSC_TESTNET_RPC_URL` | (선택) 테스트넷 RPC |
+| `BSC_LOGS_RPC_URL` | (선택) 24h 로그용 RPC. 기본 `https://bsc-rpc.publicnode.com` |
+
+주소는 `0x` + 40자리 hex 형식만 인식하며, 형식이 틀리면 미설정으로 처리합니다.
+
+---
+
+## 5. API 엔드포인트
+
+| 경로 | 설명 |
+| --- | --- |
+| `GET /` | DEX 웹 UI |
+| `GET /bbdl-logo.png`, `/favicon.ico` | 200×200 로고 (image/png) |
+| `GET /healthz` | `{"status":"ok","service":"byulbyul-dex"}` |
+| `GET /api/config` | 체인·토큰·라우터·슬리피지 범위·deadline(20분)·데모 프리뷰 안내 |
+| `GET /api/stats?chain=56` | 읽기 전용 온체인 통계: BBDL totalSupply/MAX_SUPPLY/소각량, 스테이킹 풀 예치 자산·총예치·보상률·기간·보상 잔액. 미연결 시 notice |
+| `GET /api/cmc/summary` | CMC 거래소 요약 API. 미연결 시 `trading_pairs: []` + notice (HTTP 200), 연결 시 페어 가격·24h 거래량 |
+
+### `/api/cmc/summary` 예시 (미연결)
+
+```json
+{
+  "name": "별별딜리버리 DEX",
+  "type": "spot",
+  "status": "not_configured",
+  "trading_pairs": [],
+  "last_price": {},
+  "base_volume": {},
+  "quote_volume": {},
+  "pairs": [],
+  "notice": "Exchange pair is not configured yet. Set BBDL_TOKEN_ADDRESS, BBDL_PAIR_ADDRESS after deploying contracts and creating the PancakeSwap V2 pair."
+}
+```
+
+자세한 형식·연결 방법은 [`docs/CMC_EXCHANGE_GUIDE.md`](docs/CMC_EXCHANGE_GUIDE.md) 참고.
+
+---
+
+## 6. 스마트 컨트랙트 배포 순서 (요약)
+
+1. Remix IDE에서 `contracts/ByeolbyeolDeliveryToken.sol` 컴파일·배포 (Solidity 0.8.20, EVM `paris`, optimizer 200 runs) → BscScan 소스 검증.
+2. `BBDLStakingPoolPausable.sol`(또는 `BBDLStakingPool.sol`) 배포 — 생성자 인자는 `(stakingToken_, rewardToken_)` 순서(예: WBNB/USDT, BBDL). → 검증.
+3. BBDL 토큰에서 풀 주소로 `approve` → 풀에서 `fundRewards(rewardAmount, duration)` 호출.
+4. PancakeSwap V2에서 BBDL/BNB(또는 BBDL/USDT) 유동성 공급 → LP 락업 → 페어 주소 확인.
+5. Render Environment에 `BBDL_TOKEN_ADDRESS`, `BBDL_STAKING_POOL_ADDRESS`, `BBDL_PAIR_ADDRESS` 등 설정 후 재배포.
+6. DEX UI에서 테스트넷(97) 먼저 전체 기능 확인 후 메인넷 소액으로 검증.
+
+자세한 절차는 `../bbdl-token-kit/README_DEPLOY.md`를 참고하세요.
+
+---
+
+## 7. 무료 배포 (GitHub + Render)
+
+1. GitHub 공개 저장소 생성(예: `byulbyul-dex`) 후 이 폴더의 파일을 업로드.
+2. Render → **New + → Web Service** → GitHub 저장소 연결.
+3. 설정:
+   - Name: `byulbyul-dex`
+   - Runtime: **Python**
+   - Build Command: `pip install -r requirements.txt`
+   - Start Command: `gunicorn app:app`
+   - Instance Type: **Free ($0 / month)**
+4. Create Web Service → 배포 완료 후 `https://<service>.onrender.com` 접속.
+5. (선택) Environment에 컨트랙트 주소 설정 시 자동으로 온체인 모드 활성화.
+
+> Render 무료 인스턴스는 유휴 시 스핀다운되어 첫 요청이 수십 초 지연될 수 있습니다.
+
+---
+
+## 8. 보안 요약
+
+- **HTTP 헤더**: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Strict-Transport-Security`.
+- **트랜잭션 전 확인 모달**: 작업·네트워크·금액·예상/최소 수령량·슬리피지·마감(20분)·전체 컨트랙트 주소·승인 대상·공식 도메인 경고. 체크박스 확인 필수.
+- **슬리피지 0.1%~5% 제한**, deadline 20분 고정, 정확한 수량 approve, 실행 직전 견적 재확인.
+- **컨트랙트**: ReentrancyGuard, SafeERC20, Pausable(풀), 제로 주소/오버플로 방어, 제3자 토큰 회수 제한.
+- 자세한 내용과 잔여 위험은 [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md).
+
+> ⚠️ 이 프로젝트의 스마트 컨트랙트와 웹앱은 제3자 감사를 받지 않았습니다. 실제 자산 운용 전 테스트넷 검증·감사·법률 검토를 거치세요. 본 서비스의 어떤 내용도 투자 권유가 아닙니다.

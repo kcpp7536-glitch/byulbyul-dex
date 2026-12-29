@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="ko" data-app-ready="0">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="별별딜리버리 DEX — BBDL 토큰을 위한 BNB Smart Chain 기반 탈중앙 거래소. 스왑, 유동성, 스테이킹, 소각, MetaMask 전자지갑 로그인.">
+  <meta name="theme-color" content="#07090b">
+  <meta property="og:title" content="별별딜리버리 DEX · Byeolbyeol Delivery DEX">
+  <meta property="og:description" content="BBDL 토큰을 위한 심플하고 고급스러운 탈중앙 거래소.">
+  <meta property="og:image" content="/bbdl-logo.png">
+  <title>별별딜리버리 DEX · Byeolbyeol Delivery DEX</title>
+  <link rel="icon" type="image/png" href="/bbdl-logo.png">
+  <link rel="apple-touch-icon" href="/static/brand-logo.png">
+  <link rel="stylesheet" href="/static/app.css?v={{ version }}">
+  <script defer src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script defer src="/static/app.js?v={{ version }}"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="별별딜리버리 DEX 홈">
+        <img src="/bbdl-logo.png" alt="별별딜리버리 로고" class="brand-logo" width="46" height="46">
+        <span class="brand-text">
+          <strong>별별딜리버리 <span class="gold">DEX</span></strong>
+          <small>BYEOLBYEOL DELIVERY DEX</small>
+        </span>
+      </a>
+      <div class="header-actions">
+        <button id="network-pill" class="pill pill-network" type="button" title="네트워크 전환">
+          <span class="dot" id="network-dot"></span><span id="network-pill-text">네트워크 확인 중</span>
+        </button>
+        <button id="wallet-btn" class="btn btn-wallet" type="button">지갑 연결</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <span class="eyebrow">BNB SMART CHAIN · BEP-20 · OPEN SOURCE</span>
+        <h1 id="hero-title">별별딜리버리 <span class="gold">DEX</span></h1>
+        <p class="hero-lead">
+          BBDL 토큰을 위한 심플하고 고급스러운 탈중앙 거래소.
+          MetaMask 전자지갑으로 로그인해 스왑 · 유동성 공급 · 스테이킹 · 코인 소각을
+          온체인에서 투명하게 실행하세요.
+        </p>
+        <div class="hero-tags" aria-label="핵심 기술">
+          <span class="tag">Uniswap V2 / PancakeSwap V2 Router</span>
+          <span class="tag">OpenZeppelin 5.0.2</span>
+          <span class="tag">EIP-1193 / EIP-6963</span>
+          <span class="tag">재진입 방지 · Pausable</span>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="hero-glow"></div>
+        <img src="/static/brand-logo.png" alt="" class="hero-logo" width="320" height="320">
+      </div>
+    </section>
+
+    <div id="error-banner" class="alert alert-danger" role="alert" hidden></div>
+    <div id="global-alert" class="alert alert-warning" role="status" hidden></div>
+
+    <section class="workspace">
+      <div class="card trade-card">
+        <nav class="tabs" role="tablist" aria-label="거래 기능">
+          <button class="tab is-active" role="tab" id="tab-swap" data-tab="swap" aria-selected="true" aria-controls="panel-swap" type="button">스왑</button>
+          <button class="tab" role="tab" id="tab-liquidity" data-tab="liquidity" aria-selected="false" aria-controls="panel-liquidity" type="button">유동성</button>
+          <button class="tab" role="tab" id="tab-staking" data-tab="staking" aria-selected="false" aria-controls="panel-staking" type="button">스테이킹</button>
+          <button class="tab" role="tab" id="tab-burn" data-tab="burn" aria-selected="false" aria-controls="panel-burn" type="button">소각</button>
+        </nav>
+
+        <!-- ============================= 스왑 ============================= -->
+        <section id="panel-swap" class="tab-panel" role="tabpanel" aria-labelledby="tab-swap">
+          <div class="panel-head">
+            <div>
+              <h2>스왑</h2>
+              <p class="hint">PancakeSwap V2 / Uniswap V2 Router 표준 ABI로 토큰을 교환합니다.</p>
+            </div>
+            <span id="swap-mode-badge" class="badge badge-muted">미연결 · 시뮬레이션</span>
+          </div>
+
+          <div class="swap-box">
+            <div class="swap-row">
+              <div class="row-between">
+                <label for="swap-from-amount" class="label">보내는 수량</label>
+                <span class="hint" id="swap-from-balance">잔액 —</span>
+              </div>
+              <div class="input-row">
+                <input id="swap-from-amount" class="input input-lg" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off" spellcheck="false">
+                <button id="swap-from-max" class="btn btn-chip" type="button">MAX</button>
+                <select id="swap-from-token" class="select select-token" aria-label="보내는 토큰"></select>
+              </div>
+            </div>
+
+            <div class="swap-arrow-wrap">
+              <button id="swap-flip" class="btn-round" type="button" aria-label="보내는 토큰과 받는 토큰 바꾸기">⇅</button>
+            </div>
+
+            <div class="swap-row">
+              <div class="row-between">
+                <label for="swap-to-amount" class="label">받는 수량 (예상)</label>
+                <span class="hint" id="swap-to-balance">잔액 —</span>
+              </div>
+              <div class="input-row">
+                <input id="swap-to-amount" class="input input-lg" type="text" placeholder="0.0" readonly tabindex="-1">
+                <select id="swap-to-token" class="select select-token" aria-label="받는 토큰"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="quote-box" id="swap-quote" aria-live="polite">
+            <div class="quote-row"><span>예상 환율</span><strong id="swap-rate">—</strong></div>
+            <div class="quote-row"><span>최소 수령량 (슬리피지 적용)</span><strong id="swap-min-received">—</strong></div>
+            <div class="quote-row"><span>트랜잭션 마감(deadline)</span><strong id="swap-deadline-label">서명 시점 + 20분</strong></div>
+          </div>
+
+          <div class="slippage-block">
+            <div class="row-between">
+              <span class="label">슬리피지 한도 <span class="hint">(0.1% ~ 5%)</span></span>
+              <div class="slippage-presets" id="slippage-presets" role="group" aria-label="슬리피지 프리셋"></div>
+            </div>
+            <div class="custom-slippage">
+              <label for="slippage-custom" class="hint">직접 입력</label>
+              <input id="slippage-custom" class="input input-sm" type="number" min="0.1" max="5" step="0.1" placeholder="0.5" inputmode="decimal">
+              <span class="hint">%</span>
+            </div>
+          </div>
+
+          <button id="swap-submit" class="btn btn-primary btn-block" type="button" disabled>스왑</button>
+          <p id="swap-hint" class="hint center">지갑을 연결하면 스왑을 진행할 수 있습니다.</p>
+        </section>
+
+        <!-- ============================ 유동성 ============================ -->
+        <section id="panel-liquidity" class="tab-panel" role="tabpanel" aria-labelledby="tab-liquidity" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>유동성 공급</h2>
+              <p class="hint">BBDL과 BNB(또는 스테이블코인)를 예치해 PancakeSwap V2 유동성 풀에 참여합니다.</p>
+            </div>
+            <span id="liq-mode-badge" class="badge badge-muted">미연결 · 시뮬레이션</span>
+          </div>
+
+          <div class="field-block">
+            <label for="liq-quote-token" class="label">유동성 페어</label>
+            <select id="liq-quote-token" class="select select-full" aria-label="유동성 페어 상대 토큰"></select>
+          </div>
+          <div class="field-block">
+            <div class="row-between">
+              <label for="liq-bbdl-amount" class="label">BBDL 예치 수량</label>
+              <span class="hint" id="liq-bbdl-balance">잔액 —</span>
+            </div>
+            <div class="input-row">
+              <input id="liq-bbdl-amount" class="input" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off">
+              <button id="liq-bbdl-max" class="btn btn-chip" type="button">MAX</button>
+              <span class="token-fixed">BBDL</span>
+            </div>
+          </div>
+          <div class="field-block">
+            <div class="row-between">
+              <label for="liq-quote-amount" class="label" id="liq-quote-label">상대 토큰 예치 수량</label>
+              <span class="hint" id="liq-quote-balance">잔액 —</span>
+            </div>
+            <div class="input-row">
+              <input id="liq-quote-amount" class="input" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off">
+              <button id="liq-quote-max" class="btn btn-chip" type="button">MAX</button>
+              <span class="token-fixed" id="liq-quote-symbol">BNB</span>
+            </div>
+          </div>
+
+          <div class="quote-box" aria-live="polite">
+            <div class="quote-row"><span>최소 예치량 (슬리피지 적용)</span><strong id="liq-min-amounts">—</strong></div>
+            <div class="quote-row"><span>실행 방식</span><strong id="liq-method">—</strong></div>
+          </div>
+
+          <div class="alert alert-warning" id="liq-notice" hidden></div>
+
+          <button id="liq-submit" class="btn btn-primary btn-block" type="button" disabled>유동성 공급</button>
+          <p class="hint center">유동성 공급 시 <strong>비영구 손실(Non-permanent Loss)</strong> 위험이 있습니다. LP 토큰은 별도 락업을 권장합니다.</p>
+        </section>
+
+        <!-- =========================== 스테이킹 =========================== -->
+        <section id="panel-staking" class="tab-panel" role="tabpanel" aria-labelledby="tab-staking" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>스테이킹</h2>
+              <p class="hint">BBDLStakingPool 컨트랙트에 예치하고 BBDL 보상을 받습니다.</p>
+            </div>
+            <span id="staking-mode-badge" class="badge badge-muted">미연결 · 프리뷰</span>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat"><span class="label">예치 자산</span><strong id="staking-stat-token">—</strong></div>
+            <div class="stat"><span class="label">총 예치량</span><strong id="staking-stat-total">—</strong></div>
+            <div class="stat"><span class="label">일일 BBDL 보상</span><strong id="staking-stat-rate">—</strong></div>
+            <div class="stat"><span class="label">내 예치량</span><strong id="staking-stat-mine">—</strong></div>
+            <div class="stat"><span class="label">수령 가능 보상</span><strong id="staking-stat-earned">—</strong></div>
+            <div class="stat"><span class="label">보상 기간 종료</span><strong id="staking-stat-period">—</strong></div>
+          </div>
+
+          <div id="staking-notice" class="alert alert-warning" hidden></div>
+
+          <div class="action-card">
+            <h3>예치 <span class="hint">stake(amount)</span></h3>
+            <div class="input-row">
+              <input id="stake-amount" class="input" type="text" inputmode="decimal" placeholder="예치할 수량" autocomplete="off" aria-label="예치할 수량">
+              <button id="stake-max" class="btn btn-chip" type="button">MAX</button>
+            </div>
+            <button id="stake-submit" class="btn btn-primary btn-block" type="button" disabled>승인 후 예치</button>
+          </div>
+
+          <div class="action-card">
+            <h3>출금 <span class="hint">withdraw(amount)</span></h3>
+            <div class="input-row">
+              <input id="withdraw-amount" class="input" type="text" inputmode="decimal" placeholder="출금할 예치 수량" autocomplete="off" aria-label="출금할 예치 수량">
+              <button id="withdraw-max" class="btn btn-chip" type="button">전액</button>
+            </div>
+            <button id="withdraw-submit" class="btn btn-outline btn-block" type="button" disabled>출금</button>
+          </div>
+
+          <div class="action-card">
+            <h3>보상 수령·긴급 출금</h3>
+            <div class="btn-grid">
+              <button id="claim-submit" class="btn btn-gold-soft" type="button" disabled>보상 수령 <span class="hint">claimReward()</span></button>
+              <button id="exit-submit" class="btn btn-outline" type="button" disabled>원금+보상 출금 <span class="hint">exit()</span></button>
+              <button id="emergency-submit" class="btn btn-danger-soft btn-wide" type="button" disabled>긴급 출금 <span class="hint">emergencyWithdraw() · 보상 포기</span></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================== 소각 ============================== -->
+        <section id="panel-burn" class="tab-panel" role="tabpanel" aria-labelledby="tab-burn" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>BBDL 코인 소각</h2>
+              <p class="hint">보유한 BBDL을 burn(amount)로 영구 소각하면 totalSupply가 즉시 감소합니다.</p>
+            </div>
+            <span id="burn-mode-badge" class="badge badge-muted">미연결 · 프리뷰</span>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat stat-wide"><span class="label">BBDL 실시간 총발행량 (totalSupply)</span><strong id="burn-total-supply">—</strong></div>
+            <div class="stat"><span class="label">최대 발행량 (MAX_SUPPLY)</span><strong id="burn-max-supply">—</strong></div>
+            <div class="stat"><span class="label">누적 소각량 (최대 − 총발행량)</span><strong id="burn-burned">—</strong></div>
+            <div class="stat"><span class="label">내 BBDL 잔액</span><strong id="burn-wallet-balance">—</strong></div>
+          </div>
+
+          <div id="burn-notice" class="alert alert-warning" hidden></div>
+
+          <div class="action-card">
+            <h3>소각 수량 <span class="hint">burn(uint256)</span></h3>
+            <div class="input-row">
+              <input id="burn-amount" class="input" type="text" inputmode="decimal" placeholder="소각할 BBDL 수량" autocomplete="off" aria-label="소각할 BBDL 수량">
+              <button id="burn-max" class="btn btn-chip" type="button">MAX</button>
+            </div>
+            <button id="burn-submit" class="btn btn-danger btn-block" type="button" disabled>BBDL 소각</button>
+            <p class="hint center">소각된 BBDL은 누구도 되돌릴 수 없습니다. 컨트랙트에는 추가 발행(mint) 기능이 없어 총발행량은 소각할수록 줄어듭니다.</p>
+          </div>
+
+          <div class="info-box">
+            <h3>소각 내역 안내</h3>
+            <ul class="plain-list">
+              <li>모든 소각은 BBDL 컨트랙트의 <span class="mono">burn(uint256)</span> 호출이며, 온체인에는 <span class="mono">0x000…0000</span> 주소로의 <strong>Transfer</strong> 이벤트와 변경된 <span class="mono">totalSupply()</span>로 기록됩니다.</li>
+              <li>전체 소각 내역은 BscScan의 BBDL 토큰 <em>Transfers</em> 탭에서 받는 주소 <span class="mono">0x0000000000000000000000000000000000000000</span> 로 필터링해 확인할 수 있습니다. <a id="burnscan-link" href="#" target="_blank" rel="noopener noreferrer" hidden>BscScan에서 소각 내역 보기 ↗</a></li>
+              <li>아래 목록은 이 브라우저에서 실행한 소각 트랜잭션 기록입니다. (온체인 전체 내역이 아닌 로컬 기록)</li>
+            </ul>
+            <ul id="burn-history" class="history-list"></ul>
+            <p id="burn-history-empty" class="hint">이 브라우저에서 실행한 소각 내역이 없습니다.</p>
+          </div>
+        </section>
+      </div>
+
+      <aside class="sidebar">
+        <div class="card wallet-card">
+          <h2 class="card-title">전자지갑</h2>
+          <div class="status-row">
+            <span class="dot" id="wallet-dot"></span>
+            <span id="wallet-status-text">지갑이 연결되지 않았습니다</span>
+          </div>
+          <div class="addr-row" id="addr-row" hidden>
+            <span id="wallet-addr" class="mono">0x0000…0000</span>
+            <button id="disconnect-btn" class="btn btn-ghost btn-sm" type="button">연결 해제</button>
+          </div>
+          <div class="balance-grid">
+            <div class="balance-item">
+              <span class="label" id="native-balance-label">BNB 잔액</span>
+              <strong id="native-balance">—</strong>
+            </div>
+            <div class="balance-item">
+              <span class="label">BBDL 잔액</span>
+              <strong id="bbdl-balance">—</strong>
+            </div>
+          </div>
+          <div class="network-switch">
+            <p class="label">네트워크 전환</p>
+            <div class="btn-row">
+              <button id="switch-56" class="btn btn-outline btn-sm" type="button">BSC 메인넷 · 56</button>
+              <button id="switch-97" class="btn btn-outline btn-sm" type="button">BSC 테스트넷 · 97</button>
+            </div>
+          </div>
+          <p id="wallet-hint" class="hint">MetaMask 등 EIP-1193 / EIP-6963 전자지갑 확장 프로그램으로 연결합니다.</p>
+        </div>
+
+        <div class="card status-card">
+          <h2 class="card-title">컨트랙트 상태</h2>
+          <ul class="status-list">
+            <li><span>BBDL 토큰</span><span id="status-token" class="badge badge-muted">미연결</span></li>
+            <li><span>스테이킹 풀</span><span id="status-pool" class="badge badge-muted">미연결</span></li>
+            <li><span>라우터</span><span id="status-router" class="badge badge-muted">확인 중</span></li>
+          </ul>
+          <div id="contract-links" class="contract-links" hidden></div>
+          <p class="hint" id="contract-note">컨트랙트 배포 후 주소 연결 필요 — 미연결 상태에서는 UI 시뮬레이션 미리보기만 제공되며 실제 거래·잔액으로 표시하지 않습니다.</p>
+        </div>
+
+        <div class="card security-card">
+          <h2 class="card-title">보안 안내</h2>
+          <ul class="security-list">
+            <li><strong>트랜잭션 확인 모달</strong> — 실행 전 슬리피지·최소 수령액·컨트랙트 주소·마감을 다시 확인합니다.</li>
+            <li><strong>안전장치</strong> — 슬리피지 0.1%~5% 제한, deadline 20분, 무한 승인 대신 정확한 수량만 approve.</li>
+            <li><strong>컨트랙트</strong> — ReentrancyGuard, SafeERC20, Pausable(긴급 정지), 제로 주소·오버플로 차단.</li>
+            <li><strong>피싱 주의</strong> — 공식 도메인은 <span class="mono">byulbyul-dex.onrender.com</span> 입니다. 개인키·시드구문은 절대 입력하지 마세요.</li>
+          </ul>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card about-card" aria-labelledby="about-title">
+      <div class="about-head">
+        <img src="/bbdl-logo.png" alt="BBDL 토큰 아이콘" width="64" height="64" class="about-logo">
+        <div>
+          <h2 id="about-title">별별딜리버리 DEX 소개</h2>
+          <p class="hint">Byeolbyeol Delivery · BBDL (BEP-20) · BNB Smart Chain</p>
+        </div>
+      </div>
+      <div class="about-grid">
+        <div class="about-item">
+          <h3>오픈소스 기반</h3>
+          <p>Uniswap V2 / PancakeSwap V2 Router 표준 ABI와 OpenZeppelin 5.0.2 컨트랙트를 사용합니다. 소스는 GitHub에 공개됩니다.</p>
+        </div>
+        <div class="about-item">
+          <h3>전자지갑 로그인</h3>
+          <p>이메일·비밀번호 없이 MetaMask 등 EIP-1193 지갑으로만 로그인합니다. 서버는 개인키를 보관하지 않습니다.</p>
+        </div>
+        <div class="about-item">
+          <h3>소각 · 스테이킹</h3>
+          <p>누구나 BBDL을 소각해 총발행량을 줄일 수 있고, BBDLStakingPool에 자산을 예치해 BBDL 보상을 받습니다.</p>
+        </div>
+        <div class="about-item">
+          <h3>CMC 대비 API</h3>
+          <p>코인마켓캡 거래소 등록에 필요한 <span class="mono">/api/cmc/summary</span> 엔드포인트와 가이드를 포함합니다.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="/bbdl-logo.png" alt="" width="32" height="32">
+        <span><strong>별별딜리버리 DEX</strong> · Byeolbyeol Delivery DEX</span>
+      </div>
+      <p class="hint">본 서비스는 별별딜리버리(BBDL) 생태계를 위한 오픈소스 기반 DEX 인터페이스입니다. 스마트 컨트랙트는 제3자 감사를 받지 않았으며, 디지털 자산 거래·유동성 공급·스테이킹은 원금 손실 위험이 있습니다. 본 사이트의 어떤 내용도 투자 권유가 아닙니다.</p>
+      <p class="hint">공식 도메인은 <span class="mono">byulbyul-dex.onrender.com</span> 입니다. 다른 도메인에서 이 화면을 보고 있다면 피싱일 수 있으니 지갑을 연결하지 마세요.</p>
+    </div>
+  </footer>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- 지갑 선택 모달 -->
+  <div id="wallet-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
+      <div class="modal-head">
+        <h2 id="wallet-modal-title">전자지갑 연결</h2>
+        <span class="badge badge-gold">EIP-6963</span>
+      </div>
+      <p id="wallet-modal-lead" class="hint">사용할 지갑을 선택하세요.</p>
+      <div id="wallet-provider-list" class="provider-list"></div>
+      <div class="modal-actions">
+        <button id="wallet-modal-close" class="btn btn-ghost" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 트랜잭션 확인 모달 -->
+  <div id="tx-modal" class="modal-backdrop" hidden>
+    <div class="modal modal-tx" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title">
+      <div class="modal-head">
+        <h2 id="tx-modal-title">트랜잭션 확인</h2>
+        <span id="tx-modal-badge" class="badge badge-gold">온체인 실행</span>
+      </div>
+      <p id="tx-modal-lead" class="hint"></p>
+      <dl id="tx-modal-rows" class="tx-rows"></dl>
+      <div class="alert alert-danger" id="tx-modal-warning"></div>
+      <label class="check-row" for="tx-confirm-check">
+        <input type="checkbox" id="tx-confirm-check">
+        <span>컨트랙트 주소 · 금액 · 최소 수령액 · 슬리피지 · 마감 시간을 확인했으며, 이 트랜잭션을 지갑으로 서명합니다.</span>
+      </label>
+      <div class="modal-actions">
+        <button id="tx-cancel-btn" class="btn btn-ghost" type="button">취소</button>
+        <button id="tx-confirm-btn" class="btn btn-primary" type="button" disabled>지갑으로 서명</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
