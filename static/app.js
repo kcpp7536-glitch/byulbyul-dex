@@ -16,6 +16,8 @@
   var DEADLINE_SECONDS = 20 * 60; // 20분 고정
   var BURN_HISTORY_KEY = 'bbdl_burn_history_v1';
   var DISCONNECT_KEY = 'bbdl_dex_disconnected';
+  var CUSTOM_TOKENS_KEY = 'bbdl_custom_tokens_v1';
+  var PI_TOKENS_KEY = 'bbdl_pi_tokens_v1';
 
   var ERC20_ABI = [
     'function name() view returns (string)',
@@ -77,10 +79,12 @@
     swapQuote: null,
     swapQuoteSeq: 0,
     swapQuoteTimer: null,
-    liqQuoteSymbol: '',
+    liqQuoteId: '',
     txReview: null,
     busy: false,
-    activeTab: 'swap'
+    activeTab: 'swap',
+    tokenModalPreview: null,
+    piPending: { 'pi-swap': null, 'pi-liq': null }
   };
 
   // ---------------------------------------------------------------------------
@@ -619,36 +623,141 @@
   // ---------------------------------------------------------------------------
   // Token helpers
   // ---------------------------------------------------------------------------
-  function tokenBySymbol(symbol, chainKey) {
-    var c = getChain(chainKey);
-    if (!c) return null;
-    for (var i = 0; i < c.tokens.length; i++) {
-      if (c.tokens[i].symbol === symbol) return c.tokens[i];
+  function readStore(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      var val = JSON.parse(raw);
+      return val && typeof val === 'object' ? val : fallback;
+    } catch (e) { return fallback; }
+  }
+
+  function writeStore(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
+  }
+
+  function getCustomTokens(chainKey) {
+    var key = String(chainKey || state.chainKey);
+    var all = readStore(CUSTOM_TOKENS_KEY, {});
+    var arr = Array.isArray(all[key]) ? all[key] : [];
+    return arr.filter(function (t) {
+      return t && typeof t.address === 'string' && /^0x[0-9a-fA-F]{40}$/.test(t.address) && typeof t.symbol === 'string' && t.symbol;
+    });
+  }
+
+  function saveCustomTokens(chainKey, arr) {
+    var key = String(chainKey || state.chainKey);
+    var all = readStore(CUSTOM_TOKENS_KEY, {});
+    all[key] = arr;
+    writeStore(CUSTOM_TOKENS_KEY, all);
+  }
+
+  function getPiRecord(chainKey) {
+    var key = String(chainKey || state.chainKey);
+    var all = readStore(PI_TOKENS_KEY, {});
+    var r = all[key];
+    if (r && typeof r.address === 'string' && /^0x[0-9a-fA-F]{40}$/.test(r.address) && r.symbol) return r;
+    return null;
+  }
+
+  function savePiRecord(chainKey, rec) {
+    var key = String(chainKey || state.chainKey);
+    var all = readStore(PI_TOKENS_KEY, {});
+    all[key] = { address: rec.address, name: rec.name, symbol: rec.symbol, decimals: Number(rec.decimals) || 18 };
+    writeStore(PI_TOKENS_KEY, all);
+  }
+
+  function unlinkPiRecord(chainKey) {
+    var key = String(chainKey || state.chainKey);
+    var all = readStore(PI_TOKENS_KEY, {});
+    delete all[key];
+    writeStore(PI_TOKENS_KEY, all);
+  }
+
+  function tokenId(token) {
+    if (token.native) return 'native';
+    if (token.isBbdl) return 'bbdl';
+    if (token.isPi) return 'pi';
+    return 'erc20:' + (token.address || '').toLowerCase();
+  }
+
+  function getTokens(chainKey) {
+    var key = String(chainKey || state.chainKey);
+    var c = getChain(key);
+    if (!c) return [];
+    var list = [];
+    (c.tokens || []).forEach(function (t) {
+      var copy = Object.assign({}, t);
+      if (copy.isPi) {
+        var rec = getPiRecord(key);
+        if (rec) {
+          copy.address = rec.address;
+          copy.contract = rec.address;
+          copy.name = rec.name || copy.name;
+          copy.decimals = Number(rec.decimals) || 18;
+          copy.connected = true;
+        } else if (copy.address) {
+          copy.connected = true;
+        } else {
+          copy.address = '';
+          copy.contract = null;
+          copy.connected = false;
+        }
+      }
+      copy.id = tokenId(copy);
+      list.push(copy);
+    });
+    var known = {};
+    list.forEach(function (t) { if (t.address) known[t.address.toLowerCase()] = true; });
+    getCustomTokens(key).forEach(function (ct) {
+      var lower = ct.address.toLowerCase();
+      if (known[lower]) return;
+      known[lower] = true;
+      list.push({
+        id: 'erc20:' + lower,
+        symbol: ct.symbol,
+        name: ct.name || ct.symbol,
+        address: ct.address,
+        decimals: Number(ct.decimals),
+        native: false,
+        isBbdl: false,
+        isPi: false,
+        custom: true
+      });
+    });
+    return list;
+  }
+
+  function tokenById(id, chainKey) {
+    var list = getTokens(chainKey);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
     }
     return null;
   }
 
   function nativeToken(chainKey) {
-    var c = getChain(chainKey);
-    return c.tokens.filter(function (t) { return t.native; })[0];
+    return getTokens(chainKey).filter(function (t) { return t.native; })[0];
   }
 
   function bbdlToken(chainKey) {
-    var c = getChain(chainKey);
-    return c.tokens.filter(function (t) { return t.isBbdl; })[0];
+    return getTokens(chainKey).filter(function (t) { return t.isBbdl; })[0];
   }
 
   function tokenBalance(token) {
     if (!token || !isOnchainConnected()) return null;
     if (token.native) return state.balances.native;
     if (token.isBbdl) return state.balances.bbdl;
-    var b = state.balances.erc20[token.symbol];
+    if (!token.address) return null;
+    var b = state.balances.erc20[token.id];
     return b === undefined ? null : b;
   }
 
   function tokenLabel(token) {
     if (!token) return '—';
     if (token.isBbdl && !token.address) return 'BBDL (미연결)';
+    if (token.isPi && !token.address) return 'PI (주소 연결 필요)';
+    if (token.custom) return token.symbol + ' (등록)';
     return token.symbol;
   }
 
@@ -657,45 +766,50 @@
     sel.textContent = '';
     tokens.forEach(function (t) {
       var opt = document.createElement('option');
-      opt.value = t.symbol;
+      opt.value = t.id;
       opt.textContent = tokenLabel(t);
       sel.appendChild(opt);
     });
-    if (prev && tokens.some(function (t) { return t.symbol === prev; })) sel.value = prev;
+    if (prev && tokens.some(function (t) { return t.id === prev; })) sel.value = prev;
   }
 
   function populateTokenSelects() {
     var c = getChain();
     if (!c) return;
     var nt = nativeToken();
-    var swapTokens = c.tokens.slice();
+    var tokens = getTokens();
     var prevFrom = $('swap-from-token').value;
     var prevTo = $('swap-to-token').value;
-    populateSelect($('swap-from-token'), swapTokens, prevFrom);
-    populateSelect($('swap-to-token'), swapTokens, prevTo);
-    if (!$('swap-from-token').value) $('swap-from-token').value = nt.symbol;
-    if (!$('swap-to-token').value) $('swap-to-token').value = 'BBDL';
+    populateSelect($('swap-from-token'), tokens, prevFrom);
+    populateSelect($('swap-to-token'), tokens, prevTo);
+    if (!$('swap-from-token').value) $('swap-from-token').value = 'native';
+    if (!$('swap-to-token').value) $('swap-to-token').value = 'bbdl';
     if ($('swap-from-token').value === $('swap-to-token').value) {
-      $('swap-from-token').value = nt.symbol;
-      $('swap-to-token').value = 'BBDL';
+      $('swap-from-token').value = 'native';
+      $('swap-to-token').value = 'bbdl';
+      if ($('swap-from-token').value === $('swap-to-token').value) {
+        $('swap-to-token').value = firstOtherOption($('swap-to-token'), 'native');
+      }
     }
-    // 유동성 페어: 네이티브 + (BBDL 제외) ERC20 토큰
-    var liqTokens = [nt].concat(c.tokens.filter(function (t) { return !t.native && !t.isBbdl && t.symbol !== 'WBNB' && t.address; }));
-    var prevLiq = state.liqQuoteSymbol || $('liq-quote-token').value;
+    // 유동성 페어: 네이티브 + (BBDL 제외) ERC20 토큰 · PI(주소 미연결 포함) · 등록 코인
+    var liqTokens = [nt].concat(tokens.filter(function (t) {
+      return !t.native && !t.isBbdl && t.symbol !== 'WBNB' && (t.address || t.isPi);
+    }));
+    var prevLiq = state.liqQuoteId || $('liq-quote-token').value;
     populateSelect($('liq-quote-token'), liqTokens, prevLiq);
-    if (!$('liq-quote-token').value) $('liq-quote-token').value = liqTokens[0].symbol;
-    state.liqQuoteSymbol = $('liq-quote-token').value;
+    if (!$('liq-quote-token').value) $('liq-quote-token').value = liqTokens[0].id;
+    state.liqQuoteId = $('liq-quote-token').value;
   }
 
   function getSwapTokens() {
-    var from = tokenBySymbol($('swap-from-token').value);
-    var to = tokenBySymbol($('swap-to-token').value);
+    var from = tokenById($('swap-from-token').value);
+    var to = tokenById($('swap-to-token').value);
     return { from: from, to: to };
   }
 
   function getLiqQuoteToken() {
-    var sym = $('liq-quote-token').value || state.liqQuoteSymbol;
-    return tokenBySymbol(sym);
+    var id = $('liq-quote-token').value || state.liqQuoteId;
+    return tokenById(id);
   }
 
   function assetAddress(token) {
@@ -707,11 +821,312 @@
   function demoPrice(token, chainKey) {
     var c = getChain(chainKey);
     if (!c || !token) return null;
+    if (token.custom || token.isPi) return null;
     var prices = c.demo_usd_prices || {};
     if (prices[token.symbol] !== undefined) return Number(prices[token.symbol]);
     if (token.native && prices.BNB !== undefined) return Number(prices.BNB);
     if (token.isBbdl && prices.BBDL !== undefined) return Number(prices.BBDL);
     return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 커스텀 코인 등록 (+ Add Token) / PI Wrapped BEP-20 연결
+  // ---------------------------------------------------------------------------
+  function normalizeTokenAddress(raw) {
+    var input = String(raw || '').trim();
+    if (!input) throw new Error('컨트랙트 주소를 입력하세요.');
+    if (!/^0x[0-9a-fA-F]{40}$/.test(input)) throw new Error('0x로 시작하는 42자리 BEP-20 컨트랙트 주소를 입력하세요.');
+    if (/^0x0{40}$/i.test(input)) throw new Error('제로 주소(0x000…0000)는 토큰 컨트랙트가 아닙니다.');
+    if (!ethers.isAddress(input)) throw new Error('주소 체크섬이 올바르지 않습니다. 주소를 다시 확인하거나 모두 소문자로 입력하세요.');
+    return ethers.getAddress(input);
+  }
+
+  async function lookupTokenDetails(rawAddress) {
+    var address = normalizeTokenAddress(rawAddress);
+    var data;
+    try {
+      data = await fetchJson('/api/token-info?chain=' + encodeURIComponent(state.chainKey) + '&address=' + encodeURIComponent(address));
+    } catch (err) {
+      if (err.data && err.data.error) throw new Error(err.data.error);
+      throw err;
+    }
+    if (!data || !data.ok) throw new Error((data && data.error) || '토큰 정보를 조회하지 못했습니다.');
+    var symbol = String(data.symbol || '').trim();
+    var name = String(data.name || symbol).trim();
+    var decimals = Number(data.decimals);
+    if (!symbol || !isFinite(decimals) || decimals < 0 || decimals > 36) {
+      throw new Error('토큰 메타데이터(name/symbol/decimals)가 올바르지 않습니다.');
+    }
+    var balanceRaw = null;
+    var balanceFormatted = null;
+    var balanceNote = '';
+    if (isOnchainConnected()) {
+      try {
+        var token = new ethers.Contract(address, ERC20_ABI, state.provider);
+        balanceRaw = await token.balanceOf(state.account);
+        balanceFormatted = formatTokenAmount(balanceRaw, decimals, 6) + ' ' + symbol;
+      } catch (err) {
+        throw new Error('지갑 balanceOf 조회에 실패했습니다. BEP-20 토큰 컨트랙트가 아닐 수 있습니다.');
+      }
+    } else {
+      balanceNote = '— (지갑 연결 후 지갑 잔액 조회)';
+    }
+    return {
+      address: address,
+      name: name,
+      symbol: symbol,
+      decimals: decimals,
+      balanceRaw: balanceRaw,
+      balanceFormatted: balanceFormatted,
+      balanceNote: balanceNote,
+      explorer_url: data.explorer_url || ''
+    };
+  }
+
+  function updateTokenModalChain() {
+    var c = getChain();
+    $('token-modal-chain').textContent = c ? (c.label + ' · ' + c.chain_id) : ('Chain ' + state.chainKey);
+  }
+
+  function resetTokenModalPreview() {
+    state.tokenModalPreview = null;
+    $('token-preview').hidden = true;
+    $('token-modal-error').hidden = true;
+    $('token-modal-error').textContent = '';
+    $('token-preview-warning').hidden = true;
+    $('token-preview-warning').textContent = '';
+    $('token-scam-check').checked = false;
+    $('token-add-btn').disabled = true;
+    $('token-add-btn').textContent = '내 토큰 목록에 추가';
+  }
+
+  function openTokenModal() {
+    resetTokenModalPreview();
+    $('token-address-input').value = '';
+    updateTokenModalChain();
+    renderCustomTokenList();
+    $('token-modal').hidden = false;
+  }
+
+  function closeTokenModal() {
+    $('token-modal').hidden = true;
+    state.tokenModalPreview = null;
+  }
+
+  function renderCustomTokenList() {
+    var list = $('custom-token-list');
+    var empty = $('custom-token-empty');
+    list.textContent = '';
+    var items = [];
+    var piRec = getPiRecord(state.chainKey);
+    if (piRec) {
+      items.push({
+        kind: 'pi',
+        symbol: piRec.symbol,
+        name: piRec.name,
+        address: piRec.address,
+        decimals: piRec.decimals
+      });
+    }
+    getCustomTokens(state.chainKey).forEach(function (ct) {
+      items.push({ kind: 'custom', symbol: ct.symbol, name: ct.name, address: ct.address, decimals: ct.decimals });
+    });
+    if (!items.length) {
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    items.forEach(function (it) {
+      var li = document.createElement('li');
+      li.className = 'custom-token-item';
+      var meta = document.createElement('div');
+      meta.className = 'tok-meta';
+      var nameEl = document.createElement('span');
+      nameEl.className = 'tok-name';
+      nameEl.textContent = (it.kind === 'pi' ? 'PI · ' : '') + it.symbol + ' — ' + it.name;
+      meta.appendChild(nameEl);
+      var addrEl = document.createElement('span');
+      addrEl.className = 'hint mono';
+      addrEl.textContent = it.address;
+      meta.appendChild(addrEl);
+      if (isOnchainConnected()) {
+        var tokObj = { id: it.kind === 'pi' ? 'pi' : ('erc20:' + it.address.toLowerCase()), address: it.address, decimals: it.decimals, symbol: it.symbol, isPi: it.kind === 'pi' };
+        var bal = tokenBalance(tokObj);
+        var balEl = document.createElement('span');
+        balEl.className = 'hint';
+        balEl.textContent = bal === null ? '잔액 —' : '잔액 ' + formatTokenAmount(bal, it.decimals, 5) + ' ' + it.symbol;
+        meta.appendChild(balEl);
+      }
+      li.appendChild(meta);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-danger-soft btn-sm';
+      btn.textContent = it.kind === 'pi' ? 'PI 연결 해제' : '삭제';
+      btn.addEventListener('click', function () {
+        if (it.kind === 'pi') removePiLink(); else removeCustomToken(it.address);
+      });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  function updateTokenAddButton() {
+    var btn = $('token-add-btn');
+    var p = state.tokenModalPreview;
+    if (!p) {
+      btn.disabled = true;
+      btn.textContent = '내 토큰 목록에 추가';
+      return;
+    }
+    if (p.isDuplicate) {
+      btn.disabled = true;
+      btn.textContent = '이미 목록에 있는 토큰입니다';
+      return;
+    }
+    if (!/^0x[0-9a-fA-F]{40}$/.test(p.address)) {
+      btn.disabled = true;
+      btn.textContent = '주소 확인 필요';
+      return;
+    }
+    btn.disabled = !$('token-scam-check').checked;
+    btn.textContent = btn.disabled ? '스캠 확인 체크 후 추가' : (p.symbol + ' 등록하기');
+  }
+
+  async function runTokenModalLookup() {
+    resetTokenModalPreview();
+    var errEl = $('token-modal-error');
+    var btn = $('token-lookup-btn');
+    btn.disabled = true;
+    btn.textContent = '조회 중…';
+    try {
+      var res = await lookupTokenDetails($('token-address-input').value);
+      var all = getTokens();
+      var sameAddr = all.filter(function (t) { return t.address && t.address.toLowerCase() === res.address.toLowerCase(); });
+      var sameSymbol = all.filter(function (t) { return t.address && t.symbol.toLowerCase() === res.symbol.toLowerCase() && t.address.toLowerCase() !== res.address.toLowerCase(); });
+      res.isDuplicate = sameAddr.length > 0;
+      var warnings = [];
+      if (res.isDuplicate) warnings.push('이미 목록에 있는 토큰 주소입니다 (' + sameAddr[0].symbol + ').');
+      if (sameSymbol.length) warnings.push('같은 심볼(' + res.symbol + ')의 다른 토큰이 이미 목록에 있습니다 (' + shortAddr(sameSymbol[0].address) + '). 가짜(스캠) 토큰일 수 있으니 컨트랙트 주소를 반드시 대조하세요.');
+      if (/^pi$/i.test(res.symbol) || res.isPi) warnings.push('PI 항목은 기본 목록의 PI에서 주소를 연결하는 것을 권장합니다. 온체인 이름·심볼은 누구나 똑같이 만들 수 있습니다.');
+      state.tokenModalPreview = res;
+      $('token-preview-name').textContent = res.name;
+      $('token-preview-symbol').textContent = res.symbol;
+      $('token-preview-decimals').textContent = String(res.decimals);
+      $('token-preview-address').textContent = res.address;
+      $('token-preview-balance').textContent = res.balanceFormatted !== null ? res.balanceFormatted : res.balanceNote;
+      var warnEl = $('token-preview-warning');
+      if (warnings.length) {
+        warnEl.textContent = warnings.join(' ');
+        warnEl.hidden = false;
+      } else {
+        warnEl.hidden = true;
+      }
+      $('token-preview').hidden = false;
+      updateTokenAddButton();
+    } catch (err) {
+      errEl.textContent = errText(err);
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '온체인 조회';
+    }
+  }
+
+  async function addPreviewToken() {
+    var p = state.tokenModalPreview;
+    if (!p || p.isDuplicate || !$('token-scam-check').checked) return;
+    var arr = getCustomTokens(state.chainKey);
+    if (arr.some(function (t) { return t.address.toLowerCase() === p.address.toLowerCase(); })) {
+      toast('info', '이미 등록됨', '이 토큰은 이미 내 목록에 있습니다.');
+      return;
+    }
+    arr.push({ address: p.address, name: p.name, symbol: p.symbol, decimals: p.decimals });
+    saveCustomTokens(state.chainKey, arr);
+    toast('success', '코인 등록 완료', p.symbol + ' (' + shortAddr(p.address) + ')이(가) 내 토큰 목록에 추가되었습니다. 스왑·유동성 선택 목록에서 사용할 수 있습니다.');
+    $('token-address-input').value = '';
+    resetTokenModalPreview();
+    renderCustomTokenList();
+    populateTokenSelects();
+    await refreshAllOnChain();
+  }
+
+  async function removeCustomToken(address) {
+    var arr = getCustomTokens(state.chainKey).filter(function (t) { return t.address.toLowerCase() !== address.toLowerCase(); });
+    saveCustomTokens(state.chainKey, arr);
+    toast('info', '토큰 삭제됨', shortAddr(address) + '을(를) 내 토큰 목록에서 제거했습니다.');
+    renderCustomTokenList();
+    populateTokenSelects();
+    await refreshAllOnChain();
+  }
+
+  async function removePiLink() {
+    unlinkPiRecord(state.chainKey);
+    toast('info', 'PI 연결 해제됨', '저장된 Wrapped PI 컨트랙트 주소를 내 목록에서 제거했습니다.');
+    renderCustomTokenList();
+    populateTokenSelects();
+    await refreshAllOnChain();
+  }
+
+  function setPiBoxVisible(prefix, show) {
+    var el = $(prefix + '-box');
+    if (!el) return;
+    if (!show) {
+      el.hidden = true;
+      resetPiPreview(prefix);
+    } else {
+      el.hidden = false;
+    }
+  }
+
+  function resetPiPreview(prefix) {
+    state.piPending[prefix] = null;
+    var errEl = $(prefix + '-error');
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    var prev = $(prefix + '-preview');
+    if (prev) prev.hidden = true;
+    var chk = $(prefix + '-confirm-check');
+    if (chk) chk.checked = false;
+    var btn = $(prefix + '-connect-btn');
+    if (btn) btn.disabled = true;
+  }
+
+  async function lookupPiFor(prefix) {
+    resetPiPreview(prefix);
+    var errEl = $(prefix + '-error');
+    var btn = $(prefix + '-lookup-btn');
+    btn.disabled = true;
+    btn.textContent = '조회 중…';
+    try {
+      var res = await lookupTokenDetails($(prefix + '-address').value);
+      if (!/pi/i.test(res.symbol)) {
+        throw new Error('입력한 컨트랙트의 심볼(' + res.symbol + ')이 PI와 일치하지 않습니다. 다른 토큰 주소일 수 있으니 주소를 다시 확인하세요.');
+      }
+      state.piPending[prefix] = res;
+      $(prefix + '-name').textContent = res.name;
+      $(prefix + '-symbol').textContent = res.symbol;
+      $(prefix + '-decimals').textContent = String(res.decimals);
+      $(prefix + '-addr').textContent = res.address;
+      $(prefix + '-balance').textContent = res.balanceFormatted !== null ? res.balanceFormatted : res.balanceNote;
+      $(prefix + '-symbol-note').textContent = '온체인 심볼이 PI 계열로 표시되어도 정품 Wrapped PI인지 보증하지 않습니다. 공식 채널에서 안내한 BSC 컨트랙트 주소인지 반드시 대조하세요.';
+      $(prefix + '-preview').hidden = false;
+    } catch (err) {
+      errEl.textContent = errText(err);
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '온체인 조회';
+    }
+  }
+
+  async function connectPiFor(prefix) {
+    var res = state.piPending[prefix];
+    var chk = $(prefix + '-confirm-check');
+    if (!res || !chk || !chk.checked) return;
+    savePiRecord(state.chainKey, res);
+    toast('success', 'PI 컨트랙트 연결됨', res.symbol + ' · ' + shortAddr(res.address) + ' — 이제 스왑·유동성에서 일반 BEP-20 토큰처럼 사용할 수 있습니다.');
+    resetPiPreview(prefix);
+    populateTokenSelects();
+    await refreshAllOnChain();
   }
 
   // ---------------------------------------------------------------------------
@@ -742,14 +1157,14 @@
     try {
       balances.native = await state.provider.getBalance(state.account);
     } catch (e) { balances.native = null; }
-    var erc20Tokens = c.tokens.filter(function (t) { return !t.native && t.address && !t.isBbdl; });
+    var erc20Tokens = getTokens().filter(function (t) { return !t.native && t.address && !t.isBbdl; });
     await Promise.all(erc20Tokens.map(async function (t) {
       try {
         var contract = new ethers.Contract(t.address, ERC20_ABI, state.provider);
         var bal = await contract.balanceOf(state.account);
-        balances.erc20[t.symbol] = bal;
+        balances.erc20[t.id] = bal;
       } catch (e) {
-        balances.erc20[t.symbol] = null;
+        balances.erc20[t.id] = null;
       }
     }));
     if (c.bbdl_token) {
@@ -875,6 +1290,10 @@
     renderStakingUI();
     renderBurnUI();
     updateSwapQuote();
+    if (!$('token-modal').hidden) {
+      updateTokenModalChain();
+      renderCustomTokenList();
+    }
   }
 
   function renderHeaderAndWallet() {
@@ -1027,6 +1446,7 @@
     var t = getSwapTokens();
     if (!t.from || !t.to) return;
     function balText(token) {
+      if (token.isPi && !token.address) return 'PI 주소 미연결';
       if (!isOnchainConnected()) return '잔액 — (지갑 연결 필요)';
       if (token.isBbdl && !token.address) return 'BBDL 미연결';
       var b = tokenBalance(token);
@@ -1058,7 +1478,16 @@
     var amountInput = $('swap-from-amount').value;
     if (!t.from || !t.to || !c) return;
 
-    if (t.from.symbol === t.to.symbol) {
+    var piMissing = (t.from.isPi && !t.from.address) || (t.to.isPi && !t.to.address);
+    setPiBoxVisible('pi-swap', piMissing);
+    if (piMissing) {
+      $('swap-to-amount').value = '';
+      setSwapQuoteUI('none', 'PI 컨트랙트 주소를 먼저 연결하세요', '—');
+      updateSwapButton();
+      return;
+    }
+
+    if (t.from.id === t.to.id) {
       $('swap-to-amount').value = '';
       setSwapQuoteUI('none', '—', '—');
       updateSwapButton();
@@ -1153,6 +1582,12 @@
       hint.textContent = '지원하지 않는 네트워크입니다. BSC 메인넷(56)으로 전환하세요.';
       return;
     }
+    if ((t.from.isPi && !t.from.address) || (t.to.isPi && !t.to.address)) {
+      btn.disabled = true;
+      btn.textContent = 'PI 컨트랙트 주소 연결 필요';
+      hint.textContent = 'BSC용 검증된 Wrapped PI BEP-20 컨트랙트 주소를 입력해 연결하세요.';
+      return;
+    }
     if (!state.connected) {
       btn.disabled = false;
       btn.textContent = '지갑 연결하고 스왑';
@@ -1221,13 +1656,12 @@
     var fromSel = $('swap-from-token');
     var toSel = $('swap-to-token');
     if (fromSel.value !== toSel.value) return;
-    var nt = nativeToken().symbol;
     if (changedId === 'swap-from-token') {
-      var candidate = fromSel.value === nt ? 'BBDL' : nt;
+      var candidate = fromSel.value === 'native' ? 'bbdl' : 'native';
       toSel.value = candidate;
       if (toSel.value === fromSel.value) toSel.value = firstOtherOption(toSel, fromSel.value);
     } else {
-      var candidate2 = toSel.value === nt ? 'BBDL' : nt;
+      var candidate2 = toSel.value === 'native' ? 'bbdl' : 'native';
       fromSel.value = candidate2;
       if (fromSel.value === toSel.value) fromSel.value = firstOtherOption(fromSel, toSel.value);
     }
@@ -1321,11 +1755,14 @@
     var bbdl = bbdlToken();
     var quote = getLiqQuoteToken();
     if (!c || !bbdl || !quote) return;
+    var piMissing = quote.isPi && !quote.address;
+    setPiBoxVisible('pi-liq', piMissing);
     var qSym = quote.symbol;
     $('liq-quote-label').textContent = qSym + ' 예치 수량';
     $('liq-quote-symbol').textContent = qSym;
 
     function balLabel(token) {
+      if (token.isPi && !token.address) return 'PI 주소 미연결';
       if (!isOnchainConnected()) return '잔액 — (지갑 연결 필요)';
       if (token.isBbdl && !token.address) return 'BBDL 미연결';
       var b = tokenBalance(token);
@@ -1351,7 +1788,10 @@
     }
 
     var notice = $('liq-notice');
-    if (!c.bbdl_token || !c.router) {
+    if (piMissing) {
+      notice.hidden = true;
+      notice.textContent = '';
+    } else if (!c.bbdl_token || !c.router) {
       notice.hidden = false;
       notice.textContent = '컨트랙트 배포 후 주소 연결 필요 — BBDL 토큰·라우터 주소가 연결되면 실제 addLiquidityETH / addLiquidity 트랜잭션이 활성화됩니다. 현재 입력값은 화면 확인용입니다.';
     } else if (quote.isBbdl) {
@@ -1367,6 +1807,8 @@
       btn.disabled = false; btn.textContent = 'BSC 네트워크로 전환';
     } else if (!state.connected) {
       btn.disabled = false; btn.textContent = '지갑 연결하고 유동성 공급';
+    } else if (piMissing) {
+      btn.disabled = true; btn.textContent = 'PI 컨트랙트 주소 연결 필요';
     } else if (!c.bbdl_token || !c.router) {
       btn.disabled = true; btn.textContent = '컨트랙트 배포 후 주소 연결 필요';
     } else if (!bbdl.address) {
@@ -1986,7 +2428,7 @@
 
     // Liquidity
     $('liq-quote-token').addEventListener('change', function () {
-      state.liqQuoteSymbol = $('liq-quote-token').value;
+      state.liqQuoteId = $('liq-quote-token').value;
       renderLiquidityUI();
     });
     ['liq-bbdl-amount', 'liq-quote-amount'].forEach(function (id) {
@@ -2042,6 +2484,31 @@
       openBurnReview();
     });
 
+    // 코인 등록 (+ Add Token) 모달
+    ['swap-add-token-btn', 'liq-add-token-btn', 'staking-add-token-btn'].forEach(function (id) {
+      $(id).addEventListener('click', openTokenModal);
+    });
+    $('token-modal-close').addEventListener('click', closeTokenModal);
+    $('token-modal').addEventListener('click', function (e) { if (e.target === $('token-modal')) closeTokenModal(); });
+    $('token-lookup-btn').addEventListener('click', runTokenModalLookup);
+    $('token-address-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); runTokenModalLookup(); }
+    });
+    $('token-scam-check').addEventListener('change', updateTokenAddButton);
+    $('token-add-btn').addEventListener('click', addPreviewToken);
+
+    // PI (Wrapped BEP-20) 인라인 주소 연결
+    ['pi-swap', 'pi-liq'].forEach(function (prefix) {
+      $(prefix + '-lookup-btn').addEventListener('click', function () { lookupPiFor(prefix); });
+      $(prefix + '-address').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); lookupPiFor(prefix); }
+      });
+      $(prefix + '-confirm-check').addEventListener('change', function () {
+        $(prefix + '-connect-btn').disabled = !$(prefix + '-confirm-check').checked;
+      });
+      $(prefix + '-connect-btn').addEventListener('click', function () { connectPiFor(prefix); });
+    });
+
     // Tx modal
     $('tx-confirm-check').addEventListener('change', function () {
       $('tx-confirm-btn').disabled = !$('tx-confirm-check').checked || state.busy;
@@ -2052,7 +2519,8 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      if (!$('tx-modal').hidden) closeTxModal();
+      if (!$('token-modal').hidden) closeTokenModal();
+      else if (!$('tx-modal').hidden) closeTxModal();
       else if (!$('wallet-modal').hidden) closeWalletModal();
     });
   }

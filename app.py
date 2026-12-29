@@ -72,6 +72,7 @@ CHAINS = {
         "env_pool": "BBDL_STAKING_POOL_ADDRESS",
         "env_router": "BBDL_ROUTER_ADDRESS",
         "env_rpc": "BSC_RPC_URL",
+        "env_pi": "BBDL_PI_TOKEN_ADDRESS",
     },
     "97": {
         "chain_id": 97,
@@ -92,6 +93,7 @@ CHAINS = {
         "env_pool": "BBDL_TESTNET_STAKING_POOL_ADDRESS",
         "env_router": "BBDL_TESTNET_ROUTER_ADDRESS",
         "env_rpc": "BSC_TESTNET_RPC_URL",
+        "env_pi": "BBDL_TESTNET_PI_TOKEN_ADDRESS",
     },
 }
 
@@ -107,6 +109,7 @@ SEL_TOTAL_SUPPLY = "0x18160ddd"
 SEL_MAX_SUPPLY = "0x32cb6b0c"
 SEL_DECIMALS = "0x313ce567"
 SEL_SYMBOL = "0x95d89b41"
+SEL_NAME = "0x06fdde03"
 SEL_BALANCE_OF = "0x70a08231"
 SEL_STAKING_TOKEN = "0x72f702f3"
 SEL_REWARD_TOKEN = "0xf7c618c1"
@@ -169,7 +172,8 @@ def _chain_conf(chain_key: str) -> dict:
     pool = env_addr(c["env_pool"])
     router = env_addr(c["env_router"], c["router_default"])
     rpc_url = (os.environ.get(c["env_rpc"]) or "").strip() or c["rpc_default"]
-    return {"token": token, "pool": pool, "router": router, "rpc_url": rpc_url}
+    pi = env_addr(c.get("env_pi", ""))
+    return {"token": token, "pool": pool, "router": router, "rpc_url": rpc_url, "pi": pi}
 
 
 def _chain_payload(chain_key: str) -> dict:
@@ -191,8 +195,26 @@ def _chain_payload(chain_key: str) -> dict:
             "isBbdl": True,
         },
     ]
+    # PI (Pi Network · Wrapped BEP-20): Pi Network는 자체 메인넷이므로 BSC에는 공식 네이티브
+    # 컨트랙트가 없습니다. 임의의 가짜 주소를 하드코딩하지 않고, 미연결(contract: null) 상태로
+    # 두어 사용자가 검증된 Wrapped PI BEP-20 컨트랙트 주소를 직접 확인·연결하도록 합니다.
+    tokens.append(
+        {
+            "symbol": "PI",
+            "name": "Pi Network (Wrapped BEP-20)",
+            "address": cc["pi"],
+            "contract": cc["pi"] or None,
+            "decimals": 18,
+            "native": False,
+            "isBbdl": False,
+            "isPi": True,
+            "note": "Pi Network는 자체 메인넷이므로 BNB Smart Chain에는 공식 네이티브 PI 컨트랙트가 없습니다. 시중에 가짜 스캠 토큰이 많으니 BSC용 검증된 Wrapped PI BEP-20 컨트랙트 주소를 직접 확인해 연결하세요.",
+        }
+    )
     for t in c["tokens"]:
         if t["address"].lower() == cc["token"].lower():
+            continue
+        if cc["pi"] and t["address"].lower() == cc["pi"].lower():
             continue
         tokens.append({**t, "native": False, "isBbdl": False})
     # WBNB는 네이티브 래핑용으로 스왑 경로에 필요하므로 숨기지 않음
@@ -207,6 +229,7 @@ def _chain_payload(chain_key: str) -> dict:
         "router": cc["router"],
         "router_label": c["router_label"],
         "bbdl_token": cc["token"],
+        "pi_contract": cc["pi"] or None,
         "staking_pool": cc["pool"],
         "weth": c["tokens"][0]["address"],
         "tokens": tokens,
@@ -462,6 +485,66 @@ def api_stats():
     _cache_set(cache_key, result, 30)
     resp = make_response(jsonify(result))
     resp.headers["Cache-Control"] = "public, max-age=30"
+    return resp
+
+
+# ---------------------------------------------------------------------------
+# 커스텀 BEP-20 토큰 조회 (프론트 "코인 등록" 모달용)
+# ---------------------------------------------------------------------------
+@app.get("/api/token-info")
+def api_token_info():
+    chain_key = (request.args.get("chain") or "56").strip()
+    if chain_key not in CHAINS:
+        return jsonify({"ok": False, "error": "unsupported chain", "supported": list(CHAINS.keys())}), 400
+    address = (request.args.get("address") or "").strip()
+    if not ADDR_RE.match(address) or address.lower() == "0x" + "0" * 40:
+        return jsonify({"ok": False, "error": "0x로 시작하는 42자리 BEP-20 컨트랙트 주소를 입력하세요."}), 400
+
+    cc = _chain_conf(chain_key)
+    cache_key = ("token_info", chain_key, address.lower(), cc["rpc_url"])
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return jsonify(cached), 200
+
+    try:
+        code = _rpc(cc["rpc_url"], "eth_getCode", [address, "latest"], timeout=8)
+    except RpcError as exc:
+        return jsonify({"ok": False, "error": f"on-chain lookup failed: {exc}"}), 503
+    if not isinstance(code, str) or code in ("0x", "0x0", ""):
+        return jsonify({
+            "ok": False,
+            "error": "이 주소에는 컨트랙트 코드가 없습니다. BEP-20 토큰 컨트랙트 주소(0x...)인지 확인하세요.",
+        }), 400
+
+    try:
+        name = _decode_string(_eth_call(cc["rpc_url"], address, SEL_NAME)).strip()
+        symbol = _decode_string(_eth_call(cc["rpc_url"], address, SEL_SYMBOL)).strip()
+        decimals = _call_uint(cc["rpc_url"], address, SEL_DECIMALS)
+    except RpcError:
+        return jsonify({
+            "ok": False,
+            "error": "BEP-20 메타데이터(name/symbol/decimals)를 읽을 수 없습니다. BEP-20 토큰 컨트랙트가 아닐 수 있습니다.",
+        }), 400
+    if not symbol or decimals > 36:
+        return jsonify({
+            "ok": False,
+            "error": "토큰 심볼(symbol) 또는 소수점(decimals)이 올바르지 않습니다. BEP-20 토큰 컨트랙트인지 확인하세요.",
+        }), 400
+
+    payload = {
+        "ok": True,
+        "chain_id": CHAINS[chain_key]["chain_id"],
+        "address": address,
+        "name": name or symbol,
+        "symbol": symbol,
+        "decimals": decimals,
+        "code_present": True,
+        "explorer_url": f"{CHAINS[chain_key]['explorer']}/token/{address}",
+        "source": "on-chain eth_getCode + name()/symbol()/decimals()",
+    }
+    _cache_set(cache_key, payload, 300)
+    resp = make_response(jsonify(payload))
+    resp.headers["Cache-Control"] = "no-store"
     return resp
 
 

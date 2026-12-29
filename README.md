@@ -18,6 +18,8 @@ Flask + ethers.js v6 + OpenZeppelin 5.0.2 / PancakeSwap V2(Uniswap V2) Router �
 | **스왑(Swap)** | `getAmountsOut` 온체인 견적, Approve(정확한 수량만) + `swapExactTokensForTokens` / `swapExactETHForTokens` / `swapExactTokensForETH`. 슬리피지 0.1%~5%, deadline 20분 |
 | **유동성(Liquidity)** | `addLiquidityETH`(BBDL+BNB) / `addLiquidity`(BBDL+USDT·USDC). 최소 예치량 자동 계산, LP 비영구 손실 경고 |
 | **스테이킹(Staking)** | `BBDLStakingPool` ABI 연동: `stake`, `withdraw`, `claimReward`, `exit`, `emergencyWithdraw`. 예치·보상 실시간 조회(`earned`, `totalSupply`, `rewardRate`, `periodFinish`), Pausable 상태 표시 |
+| **커스텀 코인 등록 (+ Add Token)** | 스왑·유동성·스테이킹 탭의 **+ 코인 등록** 버튼으로 BEP-20 컨트랙트 주소를 입력 → 온체인 `name()`·`symbol()`·`decimals()`와 현재 지갑 `balanceOf()` 조회·검증 후 브라우저 `localStorage`에 추가/삭제. 잘못된 주소·컨트랙트 코드 없음·BEP-20 메타데이터 없음은 거부하며, 동일 심볼(스캠 의심) 경고와 확인 체크박스를 표시 |
+| **PI (Pi Network · Wrapped BEP-20)** | 기본 토큰 목록에 PI 항목 포함. **Pi Network는 자체 메인넷이므로 BSC에 공식 네이티브 PI 컨트랙트가 없으며, 임의의 가짜 주소를 하드코딩하지 않습니다** (`contract: null`). PI 선택 시 “BSC용 검증된 Wrapped PI 컨트랙트 주소를 입력해 연결하세요” 안내와 인라인 주소 입력창이 뜨고, 온체인 조회·확인 후 연결하면 일반 BEP-20처럼 스왑·유동성 페어에 사용 가능 |
 | **코인 소각(Burn)** | `ByeolbyeolDeliveryToken.burn(amount)` 직접 호출, 실시간 `totalSupply()`·`MAX_SUPPLY()` 조회, 누적 소각량 계산, 소각 내역 안내(BscScan 링크 + 이 브라우저 실행 기록) |
 | **보안** | 서버 보안 헤더(CSP 등), 트랜잭션 확인 모달(주소·슬리피지·최소 수령량·마감·피싱 경고), 정확한 수량 approve, 재확인 견적, 컨트랙트 ReentrancyGuard·SafeERC20·Pausable·오버플로/제로주소 방어 |
 | **CMC 대비** | `GET /api/cmc/summary` 요약 API(`trading_pairs`, `last_price`, `base_volume`, `quote_volume`, `type: "spot"`), `docs/CMC_EXCHANGE_GUIDE.md` 등록 가이드·체크리스트 |
@@ -90,6 +92,8 @@ EOF
 | `BBDL_PAIR_ADDRESS` | (CMC Summary) BBDL/WBNB 등 PancakeSwap V2 페어 주소 |
 | `BBDL_CMC_BASE_SYMBOL` | (선택) 기본 `BBDL` |
 | `BBDL_PAIR_QUOTE_SYMBOL` | (선택) 페어 상대 심볼(온체인 symbol 조회 실패 시 사용) |
+| `BBDL_PI_TOKEN_ADDRESS` | (선택) 운영자가 검증한 BSC 메인넷 Wrapped PI BEP-20 주소. **기본값 없음(가짜 주소 하드코딩 금지)** — 비워 두면 사용자가 UI에서 직접 조회·연결 |
+| `BBDL_TESTNET_PI_TOKEN_ADDRESS` | (선택) 테스트넷 Wrapped PI 주소 |
 | `BSC_RPC_URL` | (선택) 메인넷 RPC. 기본 `https://bsc-dataseed.binance.org` |
 | `BSC_TESTNET_RPC_URL` | (선택) 테스트넷 RPC |
 | `BSC_LOGS_RPC_URL` | (선택) 24h 로그용 RPC. 기본 `https://bsc-rpc.publicnode.com` |
@@ -106,6 +110,7 @@ EOF
 | `GET /bbdl-logo.png`, `/favicon.ico` | 200×200 로고 (image/png) |
 | `GET /healthz` | `{"status":"ok","service":"byulbyul-dex"}` |
 | `GET /api/config` | 체인·토큰·라우터·슬리피지 범위·deadline(20분)·데모 프리뷰 안내 |
+| `GET /api/token-info?chain=56&address=0x...` | 커스텀 코인 등록용: `eth_getCode`로 컨트랙트 존재 확인 후 `name()`·`symbol()`·`decimals()` 조회. EOA·비컨트랙트·비 BEP-20은 400, RPC 오류는 503 |
 | `GET /api/stats?chain=56` | 읽기 전용 온체인 통계: BBDL totalSupply/MAX_SUPPLY/소각량, 스테이킹 풀 예치 자산·총예치·보상률·기간·보상 잔액. 미연결 시 notice |
 | `GET /api/cmc/summary` | CMC 거래소 요약 API. 미연결 시 `trading_pairs: []` + notice (HTTP 200), 연결 시 페어 가격·24h 거래량 |
 
@@ -128,6 +133,12 @@ EOF
 자세한 형식·연결 방법은 [`docs/CMC_EXCHANGE_GUIDE.md`](docs/CMC_EXCHANGE_GUIDE.md) 참고.
 
 ---
+
+### 커스텀 코인 · PI 연결 메모
+
+- 등록한 커스텀 코인과 연결한 PI 주소는 **브라우저 `localStorage`에만 저장**됩니다(서버·온체인 기록 없음). 다른 기기/브라우저에서는 다시 등록해야 합니다.
+- PI는 기본 목록에서 `contract: null`(미연결) 상태이며, 프론트에서 `BBDL /api/token-info`로 온체인 메타데이터를 조회하고 지갑 `balanceOf()`를 확인한 뒤 사용자가 확인 체크박스를 눌러야 연결됩니다. 심볼에 `PI`가 없으면 연결을 거부하고, 심볼이 `PI`/`WPI`여도 정품 보증이 아님을 경고합니다.
+- 운영자가 공식 채널에서 검증한 Wrapped PI 주소를 확인한 경우에만 Render 환경변수 `BBDL_PI_TOKEN_ADDRESS`로 미리 채울 수 있습니다.
 
 ## 6. 스마트 컨트랙트 배포 순서 (요약)
 

@@ -25,6 +25,8 @@
 | MIME 스니핑 | 웹 | `X-Content-Type-Options: nosniff` |
 | 리퍼러 정보 누출 | 웹 | `Referrer-Policy: strict-origin-when-cross-origin` |
 | 불필요한 브라우저 권한 | 웹 | `Permissions-Policy`로 camera/microphone/geolocation/payment/usb 차단 |
+| 악성/가짜 커스텀 토큰 등록 | 프론트/API | `/api/token-info`가 주소 형식(0x+40hex)을 검증하고 `eth_getCode`로 컨트랙트 존재를 확인한 뒤에만 `name()`·`symbol()`·`decimals()`를 조회. 지갑 연결 시 `balanceOf()`까지 성공해야 등록 가능. 동일 심볼의 다른 토큰·기존 주소 중복은 경고/차단, 스캠 확인 체크박스 필수. 등록은 localStorage에만 저장되며 정품 보증이 아님을 명시 |
+| PI 가짜 컨트랙트 오인 | 프론트/설정 | Pi Network는 자체 메인넷이라 BSC에 공식 네이티브 PI 컨트랙트가 없음. **가짜 주소를 하드코딩하지 않고** `contract: null`로 두며, 사용자가 입력한 주소를 온체인 조회·심볼 확인·확인 체크박스 후에만 연결. 운영자 검증 전에는 env로도 비워 둠 |
 | 가짜 온체인 데이터로 사용자 속이기 | API/UI | 컨트랙트 미연결 시 `/api/cmc/summary` 빈 목록 + notice, `/api/stats` notice, UI는 "시뮬레이션 미리보기(예시)"로 명확히 구분. 가짜 잔액·체결 없음 |
 | 서버 개인키·시드 탈취 | 서버 | 서버에는 개인키·니모닉·지갑 비밀번호를 저장/요청하지 않음. 모든 서명은 사용자 지갑에서 발생 |
 | CMC API 오남용/과부하 | API | 120초 서버 캐시, 60초 HTTP 캐시, 로그 조회 상한(40청크×5,000블록), 타임아웃 설정 |

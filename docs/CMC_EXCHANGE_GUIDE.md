@@ -130,6 +130,7 @@ Render 대시보드 → 서비스 `byulbyul-dex` → **Environment**에 아래�
 | `BBDL_TESTNET_STAKING_POOL_ADDRESS` | 테스트넷 선택 | 테스트넷 스테이킹 풀 주소 |
 | `BBDL_CMC_BASE_SYMBOL` | 선택(기본 `BBDL`) | 페어 기본 자산 심볼 |
 | `BBDL_PAIR_QUOTE_SYMBOL` | 선택(기본 온체인 심볼, 실패 시 `WBNB`) | 페어 상대 자산 심볼 |
+| `BBDL_PI_TOKEN_ADDRESS` | 선택(기본 없음) | 운영자가 공식 채널에서 검증한 BSC용 Wrapped PI BEP-20 주소. 비워 두면 UI에서 사용자가 직접 조회·연결 |
 | `BSC_RPC_URL` | 선택 | 메인넷 RPC (기본 `https://bsc-dataseed.binance.org`) |
 | `BSC_LOGS_RPC_URL` | 선택 | 24h 로그 조회용 RPC (기본 `https://bsc-rpc.publicnode.com` — `eth_getLogs` 지원) |
 | `BSC_TESTNET_RPC_URL` | 선택 | 테스트넷 RPC |

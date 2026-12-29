@@ -78,7 +78,10 @@
               <h2>스왑</h2>
               <p class="hint">PancakeSwap V2 / Uniswap V2 Router 표준 ABI로 토큰을 교환합니다.</p>
             </div>
-            <span id="swap-mode-badge" class="badge badge-muted">미연결 · 시뮬레이션</span>
+            <div class="panel-actions">
+              <span id="swap-mode-badge" class="badge badge-muted">미연결 · 시뮬레이션</span>
+              <button id="swap-add-token-btn" class="btn btn-outline btn-sm" type="button">+ 코인 등록</button>
+            </div>
           </div>
 
           <div class="swap-box">
@@ -107,6 +110,29 @@
                 <input id="swap-to-amount" class="input input-lg" type="text" placeholder="0.0" readonly tabindex="-1">
                 <select id="swap-to-token" class="select select-token" aria-label="받는 토큰"></select>
               </div>
+            </div>
+          </div>
+
+          <div id="pi-swap-box" class="pi-box" hidden>
+            <div class="row-between">
+              <strong>PI · Pi Network (Wrapped BEP-20)</strong>
+              <span class="badge badge-muted">주소 미연결</span>
+            </div>
+            <p class="hint">Pi Network는 자체 메인넷이므로 BNB Smart Chain에는 공식 네이티브 PI 컨트랙트가 없습니다. 시중에 가짜 스캠 토큰이 많으니 <strong>BSC용 검증된 Wrapped PI 컨트랙트 주소를 입력해 연결하세요.</strong> (임의의 주소를 자동으로 채우지 않습니다)</p>
+            <div class="input-row">
+              <input id="pi-swap-address" class="input mono-input" type="text" placeholder="0x... Wrapped PI BEP-20 컨트랙트 주소" autocomplete="off" spellcheck="false" aria-label="Wrapped PI BEP-20 컨트랙트 주소">
+              <button id="pi-swap-lookup-btn" class="btn btn-outline btn-sm" type="button">온체인 조회</button>
+            </div>
+            <div id="pi-swap-error" class="alert alert-danger" hidden></div>
+            <div id="pi-swap-preview" class="quote-box pi-preview" hidden>
+              <div class="quote-row"><span>이름 (name)</span><strong id="pi-swap-name">—</strong></div>
+              <div class="quote-row"><span>심볼 (symbol)</span><strong id="pi-swap-symbol">—</strong></div>
+              <div class="quote-row"><span>소수점 (decimals)</span><strong id="pi-swap-decimals">—</strong></div>
+              <div class="quote-row"><span>컨트랙트 주소</span><strong id="pi-swap-addr" class="mono">—</strong></div>
+              <div class="quote-row"><span>내 지갑 잔액 (balanceOf)</span><strong id="pi-swap-balance">—</strong></div>
+              <p class="hint" id="pi-swap-symbol-note"></p>
+              <label class="check-row" for="pi-swap-confirm-check"><input type="checkbox" id="pi-swap-confirm-check"><span>BscScan/공식 채널에서 이 주소가 BSC용 검증된 Wrapped PI 컨트랙트임을 확인했습니다. 온체인 이름·심볼은 누구나 똑같이 만들 수 있으므로 연결이 정품을 보증하지 않습니다.</span></label>
+              <button id="pi-swap-connect-btn" class="btn btn-primary btn-sm" type="button" disabled>이 주소를 PI로 연결</button>
             </div>
           </div>
 
@@ -139,7 +165,10 @@
               <h2>유동성 공급</h2>
               <p class="hint">BBDL과 BNB(또는 스테이블코인)를 예치해 PancakeSwap V2 유동성 풀에 참여합니다.</p>
             </div>
-            <span id="liq-mode-badge" class="badge badge-muted">미연결 · 시뮬레이션</span>
+            <div class="panel-actions">
+              <span id="liq-mode-badge" class="badge badge-muted">미연결 · 시뮬레이션</span>
+              <button id="liq-add-token-btn" class="btn btn-outline btn-sm" type="button">+ 코인 등록</button>
+            </div>
           </div>
 
           <div class="field-block">
@@ -169,6 +198,29 @@
             </div>
           </div>
 
+          <div id="pi-liq-box" class="pi-box" hidden>
+            <div class="row-between">
+              <strong>PI · Pi Network (Wrapped BEP-20)</strong>
+              <span class="badge badge-muted">주소 미연결</span>
+            </div>
+            <p class="hint">Pi Network는 자체 메인넷이므로 BNB Smart Chain에는 공식 네이티브 PI 컨트랙트가 없습니다. 시중에 가짜 스캠 토큰이 많으니 <strong>BSC용 검증된 Wrapped PI 컨트랙트 주소를 입력해 연결하세요.</strong> (임의의 주소를 자동으로 채우지 않습니다)</p>
+            <div class="input-row">
+              <input id="pi-liq-address" class="input mono-input" type="text" placeholder="0x... Wrapped PI BEP-20 컨트랙트 주소" autocomplete="off" spellcheck="false" aria-label="Wrapped PI BEP-20 컨트랙트 주소">
+              <button id="pi-liq-lookup-btn" class="btn btn-outline btn-sm" type="button">온체인 조회</button>
+            </div>
+            <div id="pi-liq-error" class="alert alert-danger" hidden></div>
+            <div id="pi-liq-preview" class="quote-box pi-preview" hidden>
+              <div class="quote-row"><span>이름 (name)</span><strong id="pi-liq-name">—</strong></div>
+              <div class="quote-row"><span>심볼 (symbol)</span><strong id="pi-liq-symbol">—</strong></div>
+              <div class="quote-row"><span>소수점 (decimals)</span><strong id="pi-liq-decimals">—</strong></div>
+              <div class="quote-row"><span>컨트랙트 주소</span><strong id="pi-liq-addr" class="mono">—</strong></div>
+              <div class="quote-row"><span>내 지갑 잔액 (balanceOf)</span><strong id="pi-liq-balance">—</strong></div>
+              <p class="hint" id="pi-liq-symbol-note"></p>
+              <label class="check-row" for="pi-liq-confirm-check"><input type="checkbox" id="pi-liq-confirm-check"><span>BscScan/공식 채널에서 이 주소가 BSC용 검증된 Wrapped PI 컨트랙트임을 확인했습니다. 온체인 이름·심볼은 누구나 똑같이 만들 수 있으므로 연결이 정품을 보증하지 않습니다.</span></label>
+              <button id="pi-liq-connect-btn" class="btn btn-primary btn-sm" type="button" disabled>이 주소를 PI로 연결</button>
+            </div>
+          </div>
+
           <div class="quote-box" aria-live="polite">
             <div class="quote-row"><span>최소 예치량 (슬리피지 적용)</span><strong id="liq-min-amounts">—</strong></div>
             <div class="quote-row"><span>실행 방식</span><strong id="liq-method">—</strong></div>
@@ -187,8 +239,12 @@
               <h2>스테이킹</h2>
               <p class="hint">BBDLStakingPool 컨트랙트에 예치하고 BBDL 보상을 받습니다.</p>
             </div>
-            <span id="staking-mode-badge" class="badge badge-muted">미연결 · 프리뷰</span>
+            <div class="panel-actions">
+              <span id="staking-mode-badge" class="badge badge-muted">미연결 · 프리뷰</span>
+              <button id="staking-add-token-btn" class="btn btn-outline btn-sm" type="button">+ 코인 등록</button>
+            </div>
           </div>
+          <p class="hint">스테이킹 풀의 예치 자산은 컨트랙트의 <span class="mono">stakingToken()</span> 으로 고정됩니다. 커스텀 코인을 등록하면 잔액 확인과 스왑·유동성 선택 목록에 바로 사용할 수 있습니다.</p>
 
           <div class="stat-grid">
             <div class="stat"><span class="label">예치 자산</span><strong id="staking-stat-token">—</strong></div>
@@ -399,6 +455,47 @@
       <div class="modal-actions">
         <button id="tx-cancel-btn" class="btn btn-ghost" type="button">취소</button>
         <button id="tx-confirm-btn" class="btn btn-primary" type="button" disabled>지갑으로 서명</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 코인 등록 (+ Add Token) 모달 -->
+  <div id="token-modal" class="modal-backdrop" hidden>
+    <div class="modal modal-token" role="dialog" aria-modal="true" aria-labelledby="token-modal-title">
+      <div class="modal-head">
+        <h2 id="token-modal-title">코인 등록 (+ Add Token)</h2>
+        <span id="token-modal-chain" class="badge badge-gold">BSC 56</span>
+      </div>
+      <p class="hint">BEP-20 컨트랙트 주소를 입력하면 온체인에서 <span class="mono">name()</span> · <span class="mono">symbol()</span> · <span class="mono">decimals()</span> 와 현재 지갑의 <span class="mono">balanceOf()</span> 를 조회해 확인 후 내 토큰 목록(이 브라우저 localStorage)에 추가합니다. 등록한 토큰은 스왑·유동성 등 토큰 선택 목록에 바로 표시됩니다.</p>
+
+      <div class="field-block">
+        <label for="token-address-input" class="label">BEP-20 컨트랙트 주소 (0x...)</label>
+        <div class="input-row">
+          <input id="token-address-input" class="input mono-input" type="text" placeholder="0x... BEP-20 컨트랙트 주소" autocomplete="off" spellcheck="false">
+          <button id="token-lookup-btn" class="btn btn-primary btn-sm" type="button">온체인 조회</button>
+        </div>
+      </div>
+      <div id="token-modal-error" class="alert alert-danger" hidden></div>
+      <div id="token-preview" class="token-preview" hidden>
+        <div class="quote-row"><span>이름 (name)</span><strong id="token-preview-name">—</strong></div>
+        <div class="quote-row"><span>심볼 (symbol)</span><strong id="token-preview-symbol">—</strong></div>
+        <div class="quote-row"><span>소수점 (decimals)</span><strong id="token-preview-decimals">—</strong></div>
+        <div class="quote-row"><span>컨트랙트 주소</span><strong id="token-preview-address" class="mono">—</strong></div>
+        <div class="quote-row"><span>내 지갑 잔액 (balanceOf)</span><strong id="token-preview-balance">—</strong></div>
+        <div id="token-preview-warning" class="alert alert-warning" hidden></div>
+      </div>
+      <label class="check-row" for="token-scam-check">
+        <input type="checkbox" id="token-scam-check">
+        <span>공식 채널·BscScan에서 검증된 토큰 주소인지 확인했습니다. 같은 이름·심볼의 가짜(스캠) 토큰이 얼마든지 존재할 수 있으며, 등록은 해당 토큰의 정품을 보증하지 않습니다.</span>
+      </label>
+      <button id="token-add-btn" class="btn btn-primary btn-block" type="button" disabled>내 토큰 목록에 추가</button>
+      <div class="alert alert-warning">⚠️ <strong>피싱·스캠 주의</strong> — 임의로 등록한 토큰은 유동성·가치가 없을 수 있고, 전송 후 되돌릴 수 없습니다. 개인키·시드구문을 요구하는 사이트는 피싱입니다. 컨트랙트 주소는 공식 홈페이지·BscScan에서 직접 확인하세요.</div>
+
+      <h3 class="sub-title">내가 등록한 코인</h3>
+      <ul id="custom-token-list" class="history-list"></ul>
+      <p id="custom-token-empty" class="hint">등록한 커스텀 코인이 없습니다.</p>
+      <div class="modal-actions">
+        <button id="token-modal-close" class="btn btn-ghost" type="button">닫기</button>
       </div>
     </div>
   </div>
